@@ -26,6 +26,10 @@ Paths come from env only (RUN_DIR, LAB_DATA, HF_HOME); nothing host-specific.
 import os, sys, json, time, math, signal, glob
 import numpy as np
 import torch, torch.nn as nn, torch.nn.functional as F
+import torch.multiprocessing
+# file-system sharing: the default fd/shm strategy crashed long multi-worker runs
+# ("could not unlink the shared memory file")
+torch.multiprocessing.set_sharing_strategy(os.environ.get("B1_SHARING", "file_system"))
 import torchvision as tv
 import torchvision.transforms as T
 
@@ -172,11 +176,11 @@ class RecHead(nn.Module):
 
 def make_head(rule, w, ncls):
     if rule == "local_aux": return AuxHead(w, ncls)
-    if rule == "local_rec": return RecHead(w, ncls)
+    if rule.startswith("local_rec"): return RecHead(w, ncls)
     return nn.Linear(w, ncls)
 
 def head_logits(rule, head, fm):
-    return head(fm) if rule in ("local_aux", "local_rec") else head(gap(fm))
+    return head(fm) if (rule == "local_aux" or rule.startswith("local_rec")) else head(gap(fm))
 
 def run_local(rule, depth, ncls, trl, tel, state):
     """Greedy block-wise training.
@@ -232,11 +236,16 @@ def run_local(rule, depth, ncls, trl, tel, state):
                     else:
                         fm = blocks[bi](h)
                         loss = F.cross_entropy(head_logits(rule, heads[bi], fm), y)
-                        if rule == "local_rec":  # InfoPro-style: keep input information
+                        if rule.startswith("local_rec"):  # InfoPro-style: keep input information
                             rec = F.interpolate(heads[bi].dec(fm), size=x.shape[-2:], mode="bilinear",
                                                 align_corners=False)
                             loss = loss + REC_W * F.mse_loss(rec, x)
-                    opt.zero_grad(); loss.backward(); opt.step()
+                    if rule == "local_rec_clip" and not torch.isfinite(loss):
+                        continue  # skip a non-finite step instead of poisoning the block
+                    opt.zero_grad(); loss.backward()
+                    if rule == "local_rec_clip":  # fix: local_rec diverged at the first 256-wide block
+                        torch.nn.utils.clip_grad_norm_(tgt, 1.0)
+                    opt.step()
                 sched.step()
                 if _PREEMPT["hit"]:
                     return None, save(bi, ep + 1, "blocks", opt, sched)

@@ -8,6 +8,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export LAB_DATA=${LAB_DATA:-$HF_HOME/lab_data}
 [ "${1:-}" = "tiny" ] && export B1_TINY=1
+# optional resume across runs: B1_PREV = colon-separated earlier ckpt folders whose finished
+# cells (*.json) and partial checkpoints (*.pt) are copied in first
+if [ -n "${B1_PREV:-}" ]; then
+  for d in ${B1_PREV//:/ }; do cp -n "$d"/*.json "$d"/*.pt "$RUN_DIR/ckpt/" 2>/dev/null || true; done
+fi
 python b1_depth.py prefetch          # single download before workers share the cache
 N=${B1_WORKERS:-3}
 pids=()
