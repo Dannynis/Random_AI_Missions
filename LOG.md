@@ -2,6 +2,75 @@
 
 Newest entry first.
 
+## 2026-11-28: B8 settled (H1 PASS, H2 FAIL), B1b P1 FAIL, B1c width sweep launched
+
+Start state: no lab jobs running or queued. The parallel A1 session's jobs had all finished; its result folders are
+left to that session. Full budget free.
+
+### Verdicts settled this session
+- **B8 exemplar selection: H1 PASS, H2 FAIL; report written** (`reports/2026-11-28-b8-exemplar-select`).
+  360 runs: 10 seeds × ViT-S/B/L × CIFAR-10/100.
+  - H1: k-center beats random at 20/class by **+0.036** on CIFAR-100 / ViT-B (10/10 seeds). The gain shrinks with
+    encoder strength (+0.048 / +0.036 / +0.022 for S / B / L).
+  - H2: a single class mean (NCM, 0.864) beats the best real-exemplar memory (k-center 0.844) by 0.020 on 0/10
+    seeds. This holds on all six encoder × dataset cells, at every budget up to 40 per class.
+  - Storing k-means centroids instead reaches 0.885, within 0.002 of storing every image. Prior work already has
+    this (FeNeC, arXiv 2503.14301; HydraCIL, arXiv 2606.09960), so no follow-up.
+- **B1b: P1 FAIL; P2 not readable yet.**
+  - `local_aux` (Belilovsky aux head) reaches 0.874 ± 0.001 at depth 8 on CIFAR-10, against bp's 0.932: a 5.8 pp gap,
+    3/3 seeds. It plateaus at block 4.
+  - On CIFAR-100, `local_aux` gives 0.653 at d8/d12 (2 seeds), against bp's 0.727 and local_ce's 0.513.
+  - So a stronger local readout recovers about half of the local_ce gap (16.4 pp down to 5.8 pp) but not parity.
+  - `local_rec` diverged in every cell at the first 256-wide block. Probes fell to chance from block 5 or 6 onward,
+    so P2 cannot be judged. This is an instrument failure, kept in the record.
+  - Both jobs also crashed on a data-loader shared-memory error after 11/12 and 8/12 cells.
+- **Fixes:**
+  - Tensors are now shared through the file system.
+  - `local_rec_clip` clips gradients to norm 1.0 and skips non-finite steps; it was written down as a repair before
+    re-running.
+  - `B1_PREV` copies finished cells across runs.
+  - Tiny-validated.
+
+### Launched this session
+- **B1b completion** (small tier, 2 jobs, split by dataset): the missing `local_aux` seeds, plus `local_rec_clip` at
+  d8/d12 × 3 seeds. P2 is evaluated on `local_rec_clip` (block 12 beats block 6 by ≥2 pp on CIFAR-10 d12).
+- **B1c: does width close the local-learning gap?** (strong tier, 2 jobs, one per dataset). Prior work: arXiv
+  2610.00753 finds that width lets greedy layer-wise SSL rival backprop.
+  - `bp` vs `local_aux` at depth 8, channel widths ×2 and ×4, 3 seeds. The ×1 cells are reused.
+  - Pre-stated: W1, within 3 pp at ×4 on CIFAR-10. W2, the gap at ×4 is ≥2 pp smaller than the 5.8 pp at ×1.
+  - Tiny-validated. Expected about 13 h of compute per job, resumable.
+
+### Reviewed, not pursued
+- **B1 LLM-scale sequel:** covered by arXiv 2610.04867 (NeurIPS 2026), which runs greedy local LM pretraining at
+  125M-400M with attention aux heads, and by SOLO (arXiv 2609.35440), which goes to 1B+. Recorded in HYPOTHESES.
+- **Random-Ideas `2026-11-28-beep-stopgrad-head` (PR #63):** a 16k-parameter CPU beep enhancer. Its next steps are
+  CPU-scale, with no GPU angle.
+
+### Handoff for the next session
+- **Running/queued:**
+  - Strong = 2: B1c CIFAR-10 and CIFAR-100 (pending at end of session).
+  - Small = 2: the two B1b completions. One small slot was left free for the A1 session.
+  - See `QUEUE.md` for ids.
+- **Check next:**
+  1. **B1b completion:** sync, then confirm `local_rec_clip` no longer collapses (block probes stay above chance past
+     block 5). Read P2 from `block_acc` at d12 CIFAR-10 (block 12 minus block 6). Add a B1b section to
+     `reports/2026-11-27-b1-ff-depth` with both P1 and P2.
+     If `local_rec_clip` still diverges, report P2 as untestable at weight 1 and do not tune further without a new
+     pre-stated bar.
+  2. **B1c:** per dataset, compare `bp|…|d8|w2/w4` with `local_aux|…|d8|w2/w4` in `summary.json` → `agg`, and check
+     W1 and W2. Note that bp may also gain from width, so the gap is measured at equal width.
+  3. **Strong slots after B1c:**
+     - The best-justified build left is B7's noise/imbalance-aware policy (must beat DIRECT and the foundation-prior AL
+       method).
+     - B5 (growth controller vs ASHA) has had no prior-work check yet. Do that first.
+     - B2, B3 and the LLM-scale B1 sequel are deprioritised by prior work.
+- **Known problems:**
+  - The h100 queue had no start estimate at submission. If B1c is still pending after many hours, consider moving one
+    job to l40s.
+  - On preemption, `run.sh` with several widths may briefly start the next width before the job is killed. Only
+    compute is lost; finished cells are kept.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-11-27: B1 settled (H1 FAIL, H2 PASS with a plateau), B1b and B8 launched
 
 Start state: the A1 review work running in a parallel session holds **both strong slots** (one job running, one
