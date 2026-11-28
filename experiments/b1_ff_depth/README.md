@@ -80,3 +80,28 @@ from it). Run: `B1_RULES=local_aux,local_rec B1_DEPTHS=8,12 [B1_DATASETS=cifar10
   **≥2 pp** on ≥2/3 seeds (`local_ce`: +0.3 pp). **Fail:** <2 pp → reconstruction does not restore composition at depth.
 Note: `local_aux`'s readout has one extra conv layer relative to `bp`'s linear head; `bp` gains only 0.1 pp from
 d8 to d12, so one extra layer cannot by itself explain parity.
+
+### B1b result and repair (2026-11-28)
+- `local_aux` at depth 8, CIFAR-10: 0.874 ± 0.001 (3 seeds) against `bp` 0.932, a **5.8 pp gap**, so **P1 FAILS**. Its
+  probes plateau even earlier than `local_ce` (block 4: 0.877, then flat to block 12).
+- `local_rec` (weight 1) **diverged** in every seed at the first 256-wide block (block 5). Later probes fell to chance
+  (0.10 / 0.01), so P2 cannot be read from those cells; they are kept in the record as an instrument failure.
+- Repair, stated before re-running: `local_rec_clip` is identical to `local_rec` but clips the block+head gradient norm
+  to 1.0 and skips non-finite steps. P2 is evaluated on `local_rec_clip` with the same bar (block 12 beats block 6
+  by ≥2 pp on ≥2/3 seeds, CIFAR-10 d12).
+- The two jobs also lost cells to a data-loader shared-memory crash; tensors are now shared through the file system,
+  and `B1_PREV` copies finished cells from earlier runs so that only missing cells re-run.
+
+## Follow-up B1c (2026-11-28): does width close the local-learning gap?
+Greedy layer-wise training is reported to rival end-to-end backprop in self-supervised learning once the network is
+wide enough (arXiv 2610.00753). Belilovsky et al. (ICML 2019) also used wide blocks. B1c asks the same question for
+supervised greedy local learning at our controlled architecture and epochs. The channel widths of every block are
+multiplied by `B1_WMULT` ∈ {2, 4}; ×1 cells are reused from the main sweep (`bp`) and B1b (`local_aux`).
+Rules `bp`, `local_aux`; depth 8; CIFAR-10/100; 3 seeds; recipe unchanged. Run on a 48-80 GB GPU, one job per dataset:
+`B1_RULES=bp,local_aux B1_DEPTHS=8 B1_DATASETS=cifar10 B1_WMULT=2 run.sh`, then the same with `B1_WMULT=4`.
+
+**Pass / fail (stated before the run):**
+- **W1 (width closes it):** at ×4 on CIFAR-10, `local_aux` is within **3 pp** of `bp` at the same width on ≥2/3
+  seeds. **Fail:** gap >3 pp.
+- **W2 (trend):** the `bp − local_aux` gap at ×4 is at least **2 pp smaller** than at ×1 (5.8 pp) on CIFAR-10, and
+  shrinks in the same direction on CIFAR-100. **Fail:** <2 pp → width is not the missing ingredient at this depth.

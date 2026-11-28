@@ -59,7 +59,8 @@ if os.environ.get("B1_DEPTHS"): DEPTHS = [int(v) for v in os.environ["B1_DEPTHS"
 DATASETS_ENV = os.environ.get("B1_DATASETS")
 REC_W = float(os.environ.get("B1_REC", "1.0"))  # weight of the reconstruction term (local_rec)
 # channel width per block index (downsample where width increases)
-WIDTHS = [64, 64, 128, 128, 256, 256, 256, 256, 512, 512, 512, 512]
+WMULT = int(os.environ.get("B1_WMULT", "1"))  # B1c: channel-width multiplier (1 = main sweep)
+WIDTHS = [WMULT * c for c in [64, 64, 128, 128, 256, 256, 256, 256, 512, 512, 512, 512]]
 
 def width(i): return WIDTHS[min(i, len(WIDTHS) - 1)]
 
@@ -312,7 +313,7 @@ def eval_local(blocks, heads, tel, depth, rule, ncls):
 
 # ===================== driver =====================
 def cell_name(rule, dataset, depth, seed):
-    return f"{rule}_{dataset}_d{depth}_s{seed}"
+    return f"{rule}_{dataset}_d{depth}_s{seed}" + (f"_w{WMULT}" if WMULT != 1 else "")
 
 def worker(widx, nworkers):
     datasets = ["cifar10"] if TINY else ["cifar10", "cifar100"]
@@ -335,7 +336,7 @@ def worker(widx, nworkers):
             torch.save(resume, ptf)
             print(f"[w{widx}] preempted {cell_name(rule,ds,depth,seed)} -> checkpoint", flush=True)
             return
-        res.update(rule=rule, dataset=ds, depth=depth, seed=seed, sec=round(time.time() - t0, 1))
+        res.update(rule=rule, dataset=ds, depth=depth, seed=seed, wmult=WMULT, sec=round(time.time() - t0, 1))
         json.dump(res, open(done, "w"))
         if os.path.exists(ptf): os.remove(ptf)
         print(f"[w{widx}] {cell_name(rule,ds,depth,seed)} head={res['head_acc']:.4f} "
@@ -350,13 +351,13 @@ def collect():
     import collections
     groups = collections.defaultdict(list)
     for name, d in cells.items():
-        groups[(d["rule"], d["dataset"], d["depth"])].append(d)
-    for (rule, ds, depth), lst in groups.items():
+        groups[(d["rule"], d["dataset"], d["depth"], d.get("wmult", 1))].append(d)
+    for (rule, ds, depth, wm), lst in groups.items():
         head = np.array([x["head_acc"] for x in lst])
         # block curve: pad to depth
         bc = np.array([x["block_acc"] for x in lst])
         first = bc[:, 0]; best = bc.max(axis=1)
-        agg[f"{rule}|{ds}|d{depth}"] = {
+        agg[f"{rule}|{ds}|d{depth}" + (f"|w{wm}" if wm != 1 else "")] = {
             "head_acc_mean": float(head.mean()), "head_acc_std": float(head.std()),
             "first_block_mean": float(first.mean()), "best_block_mean": float(best.mean()),
             "depth_gain_mean": float((best - first).mean()), "n_seeds": len(lst),
