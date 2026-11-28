@@ -39,7 +39,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 
 ## Tier B: scale checks that settle open questions
 
-### B1. Forward-Forward: is the loss the problem, not locality?  (`running`: depth sweep done, `reports/2026-11-27-b1-ff-depth` — H1 FAIL, H2 PASS with plateau; B1b running)
+### B1. Forward-Forward: is the loss the problem, not locality?  (`running`: depth sweep done, `reports/2026-11-27-b1-ff-depth` — H1 FAIL, H2 PASS with plateau; B1b P1 FAIL; B1b-P2 rerun and B1c width sweep running)
 - **Origin:** PR #46 (MNIST: Hinton recipe 7.26 % error, pairwise loss 1.98 %, local cross-entropy 1.49 %, backprop
   1.85 %) and PR #60 (label-free pairwise FF 2.11 %, threshold 4.03 %). Both found locality is free and the threshold
   loss is the cost, but on MNIST **depth adds nothing** for a local learner.
@@ -54,7 +54,15 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **B1b (running):** does a stronger local objective (Belilovsky aux head `local_aux`, InfoPro-style reconstruction
   `local_rec`) close the gap and lift the plateau? Pre-stated: within 3 pp of bp at d8 CIFAR-10; block 12 beats block 6
   by ≥2 pp.
-- **Possible LLM-scale sequel:** greedy local learning for language-model pretraining (arXiv 2610.04867 studies the
+- **B1b result (2026-11-28):** P1 FAIL — the Belilovsky-style aux head (`local_aux`) reaches 0.874 at d8 CIFAR-10
+  against bp 0.932 (5.8 pp gap, 3/3 seeds) and plateaus at block 4. `local_rec` diverged at the first 256-wide block in
+  every seed; P2 is being re-run with a gradient-clipped variant (`local_rec_clip`).
+- **B1c (running):** does width close the gap? bp vs local_aux at width ×2/×4, d8, 3 seeds (arXiv 2610.00753 reports
+  that width lets greedy layer-wise SSL rival backprop). Pass: within 3 pp at ×4 on CIFAR-10.
+- **LLM-scale sequel: covered.** arXiv 2610.04867 (NeurIPS 2026) already measures greedy local LM pretraining at
+  125M-400M (K = 2/4 blocks, attention aux heads recover 22-41 % of the gap); SOLO (arXiv 2609.35440) goes to 1B+. Not
+  building it unless a new angle appears.
+- **Earlier note on the sequel:** greedy local learning for language-model pretraining (arXiv 2610.04867 studies the
   gap and objective design) — check that paper before building.
 
 ### B2. Differentiable logic-gate networks at depth  (`todo`)
@@ -108,7 +116,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   justified but its real bar is DIRECT (arXiv 2312.09196) and the ICML-2026 foundation-prior AL method, not just the
   generic rules.
 
-### B8. Exemplar selection for a memory (nearest-neighbour) classifier at scale  (`todo`, low GPU need)
+### B8. Exemplar selection for a memory (nearest-neighbour) classifier at scale  (`done`: `reports/2026-11-28-b8-exemplar-select` — H1 PASS, H2 FAIL)
 - **Origin:** Random-Ideas PR #62 (`2026-11-27-memory-exemplar-select`). On 47-way class-incremental EMNIST with a
   frozen 93k-param encoder, k-center (k-means medoid) writes beat random by +0.062 at 20/class and +0.127 at 5/class
   (5 seeds); a readout-optimised swap selector overfits and doubles forgetting.
@@ -116,6 +124,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   (DINOv2 / CLIP), budgets 1-40 per class, versus random, herding, and the pretrained-feature CIL baselines
   (prototype / RanPAC-style). Mostly feature extraction plus kNN — small tier. Check prior work on coreset selection
   for prototype/kNN CIL first.
+- **Result (2026-11-28, 10 seeds, ViT-S/B/L, CIFAR-10/100):** H1 PASS — k-center beats random by +0.036 at
+  20/class (CIFAR-100, ViT-B, 10/10 seeds), and the gain shrinks with encoder strength (+0.048/+0.036/+0.022). H2 FAIL —
+  one class mean (NCM) beats every real-exemplar memory up to 40/class (−0.020, 0/10 seeds). k-means centroids as
+  memory reach 0.885, within 0.002 of storing every image; this multi-prototype result is already published (FeNeC,
+  arXiv 2503.14301). No follow-up.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
