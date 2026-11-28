@@ -15,10 +15,16 @@ if [ -n "${B1_PREV:-}" ]; then
 fi
 python b1_depth.py prefetch          # single download before workers share the cache
 N=${B1_WORKERS:-3}
-pids=()
-for w in $(seq 0 $((N - 1))); do python b1_depth.py worker "$w" "$N" & pids+=($!); done
-trap 'kill -USR1 ${pids[*]} 2>/dev/null' USR1
-trap 'kill ${pids[*]} 2>/dev/null' TERM
-rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
+rc=0
+# B1_WMULTS="2 4" runs several width multipliers in sequence inside one run (B1c)
+for WM in ${B1_WMULTS:-${B1_WMULT:-1}}; do
+  export B1_WMULT=$WM
+  pids=()
+  for w in $(seq 0 $((N - 1))); do python b1_depth.py worker "$w" "$N" & pids+=($!); done
+  trap 'kill -USR1 ${pids[*]} 2>/dev/null' USR1
+  trap 'kill ${pids[*]} 2>/dev/null' TERM
+  for p in "${pids[@]}"; do wait "$p" || rc=1; done
+  [ $rc -ne 0 ] && break
+done
 python b1_depth.py collect
 exit $rc
