@@ -354,13 +354,21 @@ for more real rooms, so this session moved the lab's compute onto the open B-tie
     hurts badly: the gain is mostly a better spectral allocation of the mark under the PESQ constraint (more energy
     above 2 kHz, less below 1 kHz) that our training objective (an LSD bound) did not find, rather than adaptation to
     this particular room. Whether a room-specific curve adds beyond that needs the set-B run (this room's curve vs the
-    other room's vs reversed), which was stopped after 1 minute and still has to be played. Results:
+    other room's vs reversed), played on 2026-11-29 (below). Results:
     `results/a1_ota_watermark/1307346`, `1307349`.
   - Calibration set replayed in the room (same streams, laptop / phone): PESQ 4.5 plain 0.52 / 0.74, `wf` 0.84 / 0.90,
     `inv` 0.40 / 0.52; PESQ 4.3 plain 0.98 / 0.98, `wf` 0.98 / 1.00. Repeats the first play (0.46 / 0.72 -> 0.88 / 0.94).
     Results: `results/a1_ota_watermark/1308521` (laptop), `1308524` (phone).
   - Real room, 64 s window (30 per cell, laptop / phone mic): PESQ 4.5 1.00 [0.89, 1.00] / 1.00, PESQ 4.6 0.50 / 0.67, no
     false alarm. Results: `results/a1_ota_watermark/1308523` (laptop), `1308567` (phone).
+  - Set B, played 2026-11-29 on the external speakers (50 per cell, 8 s window, laptop mic / a second phone, a
+    different model from the one whose recordings made the curves), PESQ 4.5: plain 0.48 / 0.80; `wf` from this
+    speaker setup 0.86 [0.74, 0.93] / 0.94; `wf2` from the other setup (built-in speakers) 0.88 [0.76, 0.94] / 0.90;
+    reversed `neg` 0.06 / 0.12. Plain at PESQ 4.4 0.90 / 0.94, `wf` at PESQ 4.6 0.18 / 0.40. No false alarm on 50
+    unmarked. The curve measured on other speakers gives the same gain as this setup's own, also on a microphone that
+    was never measured: the gain is a general reallocation of the mark's spectrum, worth about 0.1 PESQ (`wf` at 4.5
+    matches plain at 4.4), not a room-specific calibration. Results: `results/a1_ota_watermark/1310290` (laptop),
+    `1310291` (phone).
   - Retrained decoders at batch 32 with a clean warm-up (20k steps): WavLM-base-plus decoder reached training bit error
     0.35 and decodes 0.10 clean / 0.03 over the air at PESQ 4.0; the control (our architecture, same recipe) stayed at
     0.50. A decoder trained from scratch on the frozen embedder does not reach the jointly trained one (0.004 on the same
