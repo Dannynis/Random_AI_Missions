@@ -359,8 +359,8 @@ for more real rooms, so this session moved the lab's compute onto the open B-tie
   - Calibration set replayed in the room (same streams, laptop / phone): PESQ 4.5 plain 0.52 / 0.74, `wf` 0.84 / 0.90,
     `inv` 0.40 / 0.52; PESQ 4.3 plain 0.98 / 0.98, `wf` 0.98 / 1.00. Repeats the first play (0.46 / 0.72 -> 0.88 / 0.94).
     Results: `results/a1_ota_watermark/1308521` (laptop), `1308524` (phone).
-  - Real room, 64 s window (30 per cell, laptop mic): PESQ 4.5 1.00 [0.89, 1.00], PESQ 4.6 0.50. Phone mic still scoring.
-    Results: `results/a1_ota_watermark/1308523`.
+  - Real room, 64 s window (30 per cell, laptop / phone mic): PESQ 4.5 1.00 [0.89, 1.00] / 1.00, PESQ 4.6 0.50 / 0.67, no
+    false alarm. Results: `results/a1_ota_watermark/1308523` (laptop), `1308567` (phone).
   - Retrained decoders at batch 32 with a clean warm-up (20k steps): WavLM-base-plus decoder reached training bit error
     0.35 and decodes 0.10 clean / 0.03 over the air at PESQ 4.0; the control (our architecture, same recipe) stayed at
     0.50. A decoder trained from scratch on the frozen embedder does not reach the jointly trained one (0.004 on the same
