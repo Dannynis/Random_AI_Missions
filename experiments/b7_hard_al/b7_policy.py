@@ -17,7 +17,7 @@ Arms (all on the step-1 hard tasks, same seeds, same features and readouts):
     python b7_policy.py eval <feat>      # every arm x seed x task (resumable per run)
     python b7_policy.py collect
 
-Env: RUN_DIR, LAB_DATA, AL_TINY=1, AL_SEEDS (10), AL_ITERS (GRPO iterations, 300), B7_ARMS (comma list, default all).
+Env: RUN_DIR, LAB_DATA, AL_TINY=1, B7_NOREGIME=1 (ablation: regime features zeroed), AL_SEEDS (10), AL_ITERS (GRPO iterations, 300), B7_ARMS (comma list, default all).
 """
 from __future__ import annotations
 
@@ -43,6 +43,7 @@ SEEDS = B.SEEDS
 BUDGETS = B.BUDGETS
 TRAIN_BUDGETS = [10, 20, 40] if TINY else [10, 20, 40, 80, 160, 320]
 N_FEAT = len(L.POLICY_FEATURES_V2) + 4
+NOREGIME = os.environ.get("B7_NOREGIME") == "1"   # ablation: regime features held at zero (train and eval)
 
 
 # ----------------------------------------------------------------------------
@@ -106,7 +107,7 @@ def regime_features(task, cur, pred):
     the probe's training error on the labelled set (rises with label noise)."""
     n_cls = task.n_cls
     z = torch.zeros(4, device=task.X.device)
-    if pred is None or len(cur) < 2:
+    if NOREGIME or pred is None or len(cur) < 2:
         return z
     ph = torch.bincount(pred(task.X).argmax(1), minlength=n_cls).float()
     ph = ph / ph.sum()
@@ -175,7 +176,7 @@ def synthetic_task(X, y, Xt, yt, rng):
 
 def train(feat):
     d = CKPT / feat; d.mkdir(parents=True, exist_ok=True)
-    pt = d / "policy_b7.pt"
+    pt = d / ("policy_b7_noregime.pt" if NOREGIME else "policy_b7.pt")
     iters = 3 if TINY else int(os.environ.get("AL_ITERS", 300))
     G = 4 if TINY else 8
     policy = L.Policy(N_FEAT).to(L.DEV)
@@ -222,7 +223,7 @@ def evaluate(feat):
     if "direct" in arms:
         fns["direct"] = q_direct
     if "policy_b7" in arms:
-        fns["policy_b7"] = q_policy_b7(train(feat), greedy=True)
+        fns["policy_b7_noregime" if NOREGIME else "policy_b7"] = q_policy_b7(train(feat), greedy=True)
     for seed in SEEDS:
         tasks, meta = B.hard_tasks(feat, seed)
         for tn, task in tasks.items():
@@ -244,14 +245,14 @@ def collect():
         a = np.array(list(v.values()))
         summ["agg"][f"{fe}|{t}|{m}|{rd}"] = {"mean": float(a.mean()), "std": float(a.std()), "n": len(a)}
     for (fe, t, m, rd), v in by.items():
-        if m != "policy_b7":
+        if not m.startswith("policy_b7"):
             continue
         for ref in ("typiclust", "direct", "coreset", "margin", "badge"):
             w = by.get((fe, t, ref, rd), {})
             s = sorted(set(v) & set(w))
             if s:
                 dd = np.array([v[i] - w[i] for i in s])
-                summ["contrasts"][f"{fe}|{t}|policy_b7-{ref}|{rd}"] = {
+                summ["contrasts"][f"{fe}|{t}|{m}-{ref}|{rd}"] = {
                     "mean": float(dd.mean()), "n_pos": int((dd > 0).sum()), "n": len(s)}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1))

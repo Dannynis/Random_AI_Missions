@@ -75,6 +75,10 @@ the step-1 evaluation pools.
 - Run on three backbones: DINOv2 ViT-B/14, ViT-L/14 and ViT-g/14 (1.1B parameters; the giant backbone needs a 48 GB GPU
   for feature extraction). Step 1 baselines on ViT-g are produced by the same job (fixed rules are re-run).
 
+- **Ablation** `policy_b7_noregime` (`B7_NOREGIME=1`, ViT-B only): the same training with the four regime features held
+  at zero, evaluated with `B7_ARMS=policy_b7`. If `policy_b7` beats it by <0.01 on every task, any gain is not
+  due to regime awareness.
+
 **Pre-stated criteria** (linear readout, the one the policy is trained on; lp is reported too):
 - **P1 (beats the clean-data prior):** `policy_b7` beats TypiClust by ≥0.01 AUC on ≥8/10 seeds on at least 2 of the 3
   tasks.
