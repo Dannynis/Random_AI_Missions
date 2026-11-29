@@ -44,3 +44,46 @@ from A2 and is cheap to settle first. A quick literature check is logged with th
 `$RUN_DIR/out/summary.json`: per-(task, rule, readout) mean/std AUC over seeds, each rule's paired contrast vs
 TypiClust (mean, win fraction), and the list of headroom cells. `run.sh tiny` is a 2-seed pipeline check on
 small features.
+
+## Step 2 (2026-11-29): regime-aware learned policy vs DIRECT and the best fixed rule
+
+Step 1 passed: TypiClust is beaten on every hard pool, but by a *different* rule in each regime (Coreset on the long
+tail, Margin/BADGE under symmetric noise, Margin under asymmetric noise at ViT-L). Step 2 asks whether one learned
+policy can match the per-regime winner everywhere without being told the regime, and whether it beats a method built
+for this setting.
+
+**Hypothesis.** A query policy that sees per-candidate features (A2 v2: uncertainty, distance to labels, density,
+cluster coverage, TypiClust indicators) plus four *regime features* computed from the current round (imbalance of the
+probe's predicted class histogram, imbalance of the labelled histogram, leave-one-out 1-NN label disagreement among
+labelled points, the probe's training error), meta-trained with GRPO only on synthetic hard 10-way tasks, transfers to
+the step-1 evaluation pools.
+
+**Protocol** (`b7_policy.py`, `run.sh policy <feat>`):
+- Meta-training stream: random 10-way tasks from CIFAR-100 classes 0-49, each with a random regime (clean, long tail
+  ρ ∈ [10, 100], symmetric noise 20-50 %, asymmetric noise 20-45 %). Clean, balanced test labels give the reward
+  (linear-probe AUC over 10-320 labels). 300 GRPO iterations × 8 episodes, trained from scratch (no behaviour cloning,
+  so it is not anchored to TypiClust). The eval pools are never seen in training. The long-tail eval pool does share
+  images of classes 0-49 with the training stream, but with a different class set, label task and imbalance.
+- Evaluation: the three step-1 tasks (`c100_longtail`, `c10_sym40`, `c10_asym40`), 10 paired seeds, budgets 10-1000,
+  linear and label-propagation readouts. TypiClust, Coreset, Margin and BADGE are re-run in the same job so every
+  contrast is paired.
+- **DIRECT baseline** (arXiv 2312.09196), simplified re-implementation: each round, classes are visited
+  fewest-labels-first; for class c the pool is ordered by the probe's p(c|x), the class-balanced optimal separation
+  threshold is found from the labelled points, and the unlabelled point nearest to it is queried. This keeps
+  DIRECT's two ideas (1-D optimal-separation search and minority-first budget) but not its agnostic-AL noise-robust
+  search or exact batch schedule, so it is a lower bound on DIRECT.
+- Run on two backbones: DINOv2 ViT-B/14 and ViT-L/14.
+
+**Pre-stated criteria** (linear readout, the one the policy is trained on; lp is reported too):
+- **P1 (beats the clean-data prior):** `policy_b7` beats TypiClust by ≥0.01 AUC on ≥8/10 seeds on at least 2 of the 3
+  tasks.
+- **P2 (beats the specialised baseline):** `policy_b7` beats `direct` by ≥0.01 AUC on ≥8/10 seeds on at least 1 task
+  and is not worse than it by more than 0.005 on any task.
+- **P3 (no regime selection needed):** on every task, `policy_b7` is within 0.01 AUC of the best fixed rule for that
+  task.
+- If P1 fails, the learned-policy direction is closed for B7 (the A2 negative extends to hard pools).
+
+**Prior work.** DIRECT (arXiv 2312.09196) and the ICML 2026 foundation-model-prior method (Zhang et al., arXiv
+2606.07630), which coordinates a foundation model and a small model under imbalance and noise. A search found no
+meta-learned query policy for joint noise + imbalance. The foundation-prior method is not re-implemented here; it is
+the main missing baseline and is named in any report.
