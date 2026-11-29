@@ -72,7 +72,8 @@ the step-1 evaluation pools.
   threshold is found from the labelled points, and the unlabelled point nearest to it is queried. This keeps
   DIRECT's two ideas (1-D optimal-separation search and minority-first budget) but not its agnostic-AL noise-robust
   search or exact batch schedule, so it is a lower bound on DIRECT.
-- Run on two backbones: DINOv2 ViT-B/14 and ViT-L/14.
+- Run on three backbones: DINOv2 ViT-B/14, ViT-L/14 and ViT-g/14 (1.1B parameters; the giant backbone needs a 48 GB GPU
+  for feature extraction). Step 1 baselines on ViT-g are produced by the same job (fixed rules are re-run).
 
 **Pre-stated criteria** (linear readout, the one the policy is trained on; lp is reported too):
 - **P1 (beats the clean-data prior):** `policy_b7` beats TypiClust by ≥0.01 AUC on ≥8/10 seeds on at least 2 of the 3

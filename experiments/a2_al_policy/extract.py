@@ -1,7 +1,7 @@
 """Frozen self-supervised features for CIFAR-10 / CIFAR-100 (DINOv2 CLS + mean patch token, timm weights).
 
     python extract.py <model> <dataset> [--tiny]
-      model:   dinov2-small | dinov2-base
+      model:   dinov2-small | dinov2-base | dinov2-large | dinov2-giant
       dataset: cifar10 | cifar100
 
 Writes $LAB_DATA/features/<model>_<dataset>.pt with {"train": (N, 2D) fp16, "test": ..., "ytr", "yte"}.
@@ -60,7 +60,8 @@ def main():
     res = int(os.environ.get("FEAT_RES", 224))
     arch = {"dinov2-small": "vit_small_patch14_dinov2.lvd142m",
             "dinov2-base": "vit_base_patch14_dinov2.lvd142m",
-            "dinov2-large": "vit_large_patch14_dinov2.lvd142m"}[mname]
+            "dinov2-large": "vit_large_patch14_dinov2.lvd142m",
+            "dinov2-giant": "vit_giant_patch14_dinov2.lvd142m"}[mname]
     model = timm.create_model(arch, pretrained=True, img_size=res, num_classes=0).cuda().eval()
     blob = {"model": mname, "dataset": ds, "res": res}
     for split, train in (("train", True), ("test", False)):

@@ -159,8 +159,13 @@ def synthetic_task(X, y, Xt, yt, rng):
     remap[clt] = torch.arange(10, device=y.device)
     Xp, yp, Xte, yte = X[m], remap[y[m]], Xt[mt], remap[yt[mt]]
     regime = ["clean", "longtail", "sym", "asym"][int(rng.integers(4))]
+    rho = float(rng.uniform(10, 100))
     if regime == "longtail":
-        Xp, yp = B.longtail_pool(Xp, yp, 10, seed % 100000, rho=float(rng.uniform(10, 100)))
+        Xl, yl = B.longtail_pool(Xp, yp, 10, seed % 100000, rho=rho)
+        if len(Xl) > 3 * TRAIN_BUDGETS[-1] // 2 + 101:   # enough points for the kNN lists and budgets
+            Xp, yp = Xl, yl
+        else:                                             # only hit on the tiny smoke-test features
+            regime = "clean"
     elif regime == "sym":
         yp, _ = B.add_label_noise(yp, 10, seed % 100000, float(rng.uniform(0.2, 0.5)), "sym")
     elif regime == "asym":
