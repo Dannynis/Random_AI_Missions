@@ -117,6 +117,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   prior exactly where coverage (long-tail) or uncertainty (symmetric noise) is the right geometry. The policy build is
   justified but its real bar is DIRECT (arXiv 2312.09196) and the ICML-2026 foundation-prior AL method, not just the
   generic rules.
+- **Step 2 (running, 2026-11-29):** regime-aware GRPO policy (A2 v2 features + 4 regime features), meta-trained only
+  on synthetic hard 10-way tasks from CIFAR-100 classes 0-49, vs TypiClust / Coreset / Margin / BADGE and a
+  DIRECT-style baseline on the step-1 pools, ViT-B/L/g, 10 seeds, plus a no-regime-features ablation. Pre-stated
+  P1-P3 in `experiments/b7_hard_al/README.md`. Missing baseline: the ICML 2026 foundation-prior method (arXiv 2606.07630).
 
 ### B8. Exemplar selection for a memory (nearest-neighbour) classifier at scale  (`done`: `reports/2026-11-28-b8-exemplar-select` — H1 PASS, H2 FAIL)
 - **Origin:** Random-Ideas PR #62 (`2026-11-27-memory-exemplar-select`). On 47-way class-incremental EMNIST with a
