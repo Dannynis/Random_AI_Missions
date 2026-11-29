@@ -2,6 +2,71 @@
 
 Newest entry first.
 
+## 2026-11-29: B1 closed (B1b P2 FAIL, B1c W1/W2 FAIL), B7 step 2 launched on three backbones
+
+Start state: no lab jobs running or queued. All four 11-28 jobs had ended. The two B1b jobs are marked failed only
+because the script file was replaced by a repo update while the shell was still reading it, after every cell had
+finished and been collected. Their results are complete. Others' jobs were left alone.
+
+### Verdicts settled this session
+- **B1b P2: FAIL.** The clipped reconstruction variant (`local_rec_clip`) no longer diverges, but it gains only
+  +0.5 pp from block 6 to block 12 on CIFAR-10 at d12 (bar: ≥2 pp). It is the same as plain local CE (0.765 vs 0.766).
+  At weight 1, the reconstruction term neither lifts the plateau nor hurts. It was not tuned further.
+- **B1c W1 and W2: FAIL.** At depth 8, the bp − `local_aux` gap is 5.8 / 5.5 / 5.3 pp at width ×1/×2/×4 on CIFAR-10
+  (bar for W1: ≤3 pp at ×4; for W2: shrink by ≥2 pp). On CIFAR-100 the gap *widens* from 7.3 to 9.3 pp, because
+  backprop gains more from width. `local_aux` plateaus at block 3-4 at every width. Seed std ≤ 0.0025.
+- **B1 is closed.** The report `reports/2026-11-27-b1-ff-depth` now has B1b/B1c sections, fig3 (objectives) and fig4
+  (width). Greedy local supervised learning on CIFAR trails backprop by 5-9 pp, even with conv aux heads, 16× the
+  parameters and depth-× more steps.
+- The B1c jobs took about 1.5 h each, far below the 13 h estimate.
+
+### Launched this session
+- **B7 step 2** (`experiments/b7_hard_al/b7_policy.py`, README section "Step 2"): a regime-aware GRPO query policy.
+  - Inputs: the A2 v2 candidate features plus four regime features (pool predicted-class imbalance, labelled
+    imbalance, LOO 1-NN label disagreement, probe training error).
+  - Meta-trained only on synthetic clean / long-tail / sym / asym-noise 10-way tasks from CIFAR-100 classes 0-49.
+  - Evaluated on the three step-1 hard pools against TypiClust, Coreset, Margin, BADGE and a DIRECT-style baseline
+    (simplified re-implementation of arXiv 2312.09196), 10 seeds.
+  - Pre-stated:
+    - P1: beats TypiClust by ≥0.01 on ≥8/10 seeds on 2 of 3 tasks.
+    - P2: beats DIRECT by ≥0.01 (8/10) on at least one task, and is never more than 0.005 worse.
+    - P3: within 0.01 of the per-task best fixed rule everywhere.
+  - Backbones: DINOv2 ViT-B (small tier), ViT-L and ViT-g/14 (strong tier, 1.1B-parameter backbone; the extractor
+    now supports it).
+  - A no-regime-features ablation runs on ViT-B.
+  - Tiny-validated: the first tiny run failed because tiny long-tail tasks were too small for the kNN. Fixed.
+- Prior work: a search found no meta-learned query policy for joint noise + imbalance. The closest are DIRECT and the
+  ICML 2026 foundation-prior method (arXiv 2606.07630), which is not re-implemented and is the main missing baseline.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-11-29-gist-cola-guard` (PR #64):** a CPU sentence-codec guard swap. A CoLA veto beats the GPT-2
+  surprisal guard on NLI at 9 numbers. Its next steps (infill decoder, δ sweep) are small-model and CPU-scale, with no
+  strong-GPU angle.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 2: B7 step 2 on ViT-L and ViT-g (both pending at end of session, behind other users' jobs in priority).
+  - Small = 2: B7 step 2 on ViT-B and the no-regime ablation, both training at about 16 s per GRPO iteration (300
+    iterations), then about 8 h of evaluation.
+  - One small slot is free.
+- **Check next:**
+  1. Sync and read `results/b7_hard_al/<id>/out/summary.json` → `contrasts` (`policy_b7-<ref>|linear`) for P1/P2,
+     and `agg` for P3, per backbone.
+  2. Compare `policy_b7` with `policy_b7_noregime` across jobs, on paired seeds, from the per-run JSONs.
+  3. Check the GRPO reward log in `policy_b7.pt` (`log`), per regime, to see whether training improved.
+  4. If P1 fails on ViT-B, close the learned-policy direction for B7 and write the report.
+  5. Also report whether the DIRECT-style baseline itself beats TypiClust; this is useful either way.
+- **If the h100 jobs are still pending after many hours**, move one to l40s (`-- policy dinov2-large`). The giant
+  weights are already in the model cache.
+- **Next strong builds after B7:** B5 still needs a prior-work check (growth controllers vs ASHA). B2 and B3 are
+  deprioritised. Nothing in the backlog currently needs LLM-scale compute; finding such a candidate is the main open
+  planning item.
+- **Known problems:**
+  - Pulling the repo on the compute side while a job is still reading `run.sh` can mark a finished job as failed
+    ("Stale file handle"). Results were unaffected. Avoid editing `run.sh` of an experiment with running jobs.
+  - The ablation submission was not separately tiny-tested; its only change is zeroing four inputs.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-11-28: B8 settled (H1 PASS, H2 FAIL), B1b P1 FAIL, B1c width sweep launched
 
 Start state: no lab jobs running or queued. The parallel A1 session's jobs had all finished; its result folders are
