@@ -1,0 +1,310 @@
+{
+ "summary": {
+  "cifar100|dinov2-small": {
+   "arms": {
+    "random|1": {
+     "final_mean": 0.46635,
+     "final_std": 0.009649999999999992,
+     "avg_inc_mean": 0.5792954563492063,
+     "final": [
+      0.4567,
+      0.476
+     ]
+    },
+    "random|5": {
+     "final_mean": 0.6449499999999999,
+     "final_std": 0.0006499999999999839,
+     "avg_inc_mean": 0.7588286904761905,
+     "final": [
+      0.6443,
+      0.6456
+     ]
+    },
+    "random|20": {
+     "final_mean": 0.7300500000000001,
+     "final_std": 0.006649999999999989,
+     "avg_inc_mean": 0.8211162698412697,
+     "final": [
+      0.7234,
+      0.7367
+     ]
+    },
+    "herding|1": {
+     "final_mean": 0.6814,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.7796026984126985,
+     "final": [
+      0.6814,
+      0.6814
+     ]
+    },
+    "herding|5": {
+     "final_mean": 0.7125,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.8101413492063492,
+     "final": [
+      0.7125,
+      0.7125
+     ]
+    },
+    "herding|20": {
+     "final_mean": 0.7535,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.839333134920635,
+     "final": [
+      0.7535,
+      0.7535
+     ]
+    },
+    "kcenter|1": {
+     "final_mean": 0.6814,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.7796026984126985,
+     "final": [
+      0.6814,
+      0.6814
+     ]
+    },
+    "kcenter|5": {
+     "final_mean": 0.7279,
+     "final_std": 0.0005000000000000004,
+     "avg_inc_mean": 0.8189087500000001,
+     "final": [
+      0.7284,
+      0.7274
+     ]
+    },
+    "kcenter|20": {
+     "final_mean": 0.74275,
+     "final_std": 0.0021499999999999853,
+     "avg_inc_mean": 0.8328982738095239,
+     "final": [
+      0.7449,
+      0.7406
+     ]
+    },
+    "kmeans_proto|1": {
+     "final_mean": 0.7975,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.8687433333333334,
+     "final": [
+      0.7975,
+      0.7975
+     ]
+    },
+    "kmeans_proto|5": {
+     "final_mean": 0.80445,
+     "final_std": 0.00044999999999995044,
+     "avg_inc_mean": 0.8751936904761906,
+     "final": [
+      0.8049,
+      0.804
+     ]
+    },
+    "kmeans_proto|20": {
+     "final_mean": 0.8071999999999999,
+     "final_std": 0.0015000000000000013,
+     "avg_inc_mean": 0.8763762103174604,
+     "final": [
+      0.8087,
+      0.8057
+     ]
+    },
+    "all|0": {
+     "final_mean": 0.7912,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.8679672817460318,
+     "final": [
+      0.7912,
+      0.7912
+     ]
+    },
+    "ncm|0": {
+     "final_mean": 0.79749995470047,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.8687433362007142,
+     "final": [
+      0.79749995470047,
+      0.79749995470047
+     ]
+    }
+   },
+   "tests": {
+    "H1_kcenter_vs_random_20": {
+     "gain": 0.012699999999999989,
+     "wins": 2,
+     "n": 2
+    },
+    "H2_best_exemplar20_vs_ncm": {
+     "arm": "herding|20",
+     "gain": -0.04399995470047002,
+     "wins": 0,
+     "n": 2
+    }
+   },
+   "n_seeds": 2
+  },
+  "cifar10|dinov2-small": {
+   "arms": {
+    "random|1": {
+     "final_mean": 0.6689,
+     "final_std": 0.03770000000000001,
+     "avg_inc_mean": 0.7933133333333333,
+     "final": [
+      0.7066,
+      0.6312
+     ]
+    },
+    "random|5": {
+     "final_mean": 0.8339000000000001,
+     "final_std": 0.00269999999999998,
+     "avg_inc_mean": 0.9132716666666667,
+     "final": [
+      0.8366,
+      0.8312
+     ]
+    },
+    "random|20": {
+     "final_mean": 0.9175,
+     "final_std": 0.0027000000000000357,
+     "avg_inc_mean": 0.9555333333333333,
+     "final": [
+      0.9202,
+      0.9148
+     ]
+    },
+    "herding|1": {
+     "final_mean": 0.8512,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.9232858333333334,
+     "final": [
+      0.8512,
+      0.8512
+     ]
+    },
+    "herding|5": {
+     "final_mean": 0.8957,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.9473566666666666,
+     "final": [
+      0.8957,
+      0.8957
+     ]
+    },
+    "herding|20": {
+     "final_mean": 0.924,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.9591750000000001,
+     "final": [
+      0.924,
+      0.924
+     ]
+    },
+    "kcenter|1": {
+     "final_mean": 0.8512,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.9232858333333334,
+     "final": [
+      0.8512,
+      0.8512
+     ]
+    },
+    "kcenter|5": {
+     "final_mean": 0.901,
+     "final_std": 0.0008000000000000229,
+     "avg_inc_mean": 0.9514708333333333,
+     "final": [
+      0.9018,
+      0.9002
+     ]
+    },
+    "kcenter|20": {
+     "final_mean": 0.9197,
+     "final_std": 0.0005000000000000004,
+     "avg_inc_mean": 0.9585858333333332,
+     "final": [
+      0.9202,
+      0.9192
+     ]
+    },
+    "kmeans_proto|1": {
+     "final_mean": 0.946,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.974275,
+     "final": [
+      0.946,
+      0.946
+     ]
+    },
+    "kmeans_proto|5": {
+     "final_mean": 0.9440999999999999,
+     "final_std": 0.00040000000000001146,
+     "avg_inc_mean": 0.9714116666666667,
+     "final": [
+      0.9437,
+      0.9445
+     ]
+    },
+    "kmeans_proto|20": {
+     "final_mean": 0.94545,
+     "final_std": 0.0023499999999999632,
+     "avg_inc_mean": 0.9725191666666668,
+     "final": [
+      0.9431,
+      0.9478
+     ]
+    },
+    "all|0": {
+     "final_mean": 0.9385,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.968925,
+     "final": [
+      0.9385,
+      0.9385
+     ]
+    },
+    "ncm|0": {
+     "final_mean": 0.9459999799728394,
+     "final_std": 0.0,
+     "avg_inc_mean": 0.9742750227451324,
+     "final": [
+      0.9459999799728394,
+      0.9459999799728394
+     ]
+    }
+   },
+   "tests": {
+    "H1_kcenter_vs_random_20": {
+     "gain": 0.0022000000000000353,
+     "wins": 1,
+     "n": 2
+    },
+    "H2_best_exemplar20_vs_ncm": {
+     "arm": "herding|20",
+     "gain": -0.021999979972839312,
+     "wins": 0,
+     "n": 2
+    }
+   },
+   "n_seeds": 2
+  }
+ },
+ "config": {
+  "budgets": [
+   1,
+   5,
+   20
+  ],
+  "seeds": [
+   0,
+   1
+  ],
+  "tiny": true,
+  "tau": 0.1,
+  "topk": 3,
+  "stages": {
+   "cifar100": 10,
+   "cifar10": 5
+  }
+ }
+}

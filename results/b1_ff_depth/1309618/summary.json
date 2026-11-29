@@ -1,0 +1,101 @@
+{
+ "cells": {
+  "bp_cifar10_d2_s0_w2": {
+   "block_acc": [
+    0.228,
+    0.237
+   ],
+   "head_acc": 0.246,
+   "n": 1000,
+   "rule": "bp",
+   "dataset": "cifar10",
+   "depth": 2,
+   "seed": 0,
+   "wmult": 2,
+   "sec": 3.9
+  },
+  "bp_cifar10_d2_s1_w2": {
+   "block_acc": [
+    0.257,
+    0.258
+   ],
+   "head_acc": 0.28,
+   "n": 1000,
+   "rule": "bp",
+   "dataset": "cifar10",
+   "depth": 2,
+   "seed": 1,
+   "wmult": 2,
+   "sec": 3.8
+  },
+  "local_aux_cifar10_d2_s0_w2": {
+   "block_acc": [
+    0.351,
+    0.369
+   ],
+   "head_acc": 0.369,
+   "n": 1000,
+   "rule": "local_aux",
+   "dataset": "cifar10",
+   "depth": 2,
+   "seed": 0,
+   "wmult": 2,
+   "sec": 5.0
+  },
+  "local_aux_cifar10_d2_s1_w2": {
+   "block_acc": [
+    0.325,
+    0.367
+   ],
+   "head_acc": 0.367,
+   "n": 1000,
+   "rule": "local_aux",
+   "dataset": "cifar10",
+   "depth": 2,
+   "seed": 1,
+   "wmult": 2,
+   "sec": 3.1
+  }
+ },
+ "agg": {
+  "bp|cifar10|d2|w2": {
+   "head_acc_mean": 0.263,
+   "head_acc_std": 0.017000000000000015,
+   "first_block_mean": 0.2425,
+   "best_block_mean": 0.2475,
+   "depth_gain_mean": 0.0049999999999999906,
+   "n_seeds": 2,
+   "block_acc_mean": [
+    0.2425,
+    0.2475
+   ]
+  },
+  "local_aux|cifar10|d2|w2": {
+   "head_acc_mean": 0.368,
+   "head_acc_std": 0.0010000000000000009,
+   "first_block_mean": 0.33799999999999997,
+   "best_block_mean": 0.368,
+   "depth_gain_mean": 0.03,
+   "n_seeds": 2,
+   "block_acc_mean": [
+    0.33799999999999997,
+    0.368
+   ]
+  }
+ },
+ "config": {
+  "epochs": 3,
+  "depths": [
+   2
+  ],
+  "seeds": [
+   0,
+   1
+  ],
+  "rules": [
+   "bp",
+   "local_aux"
+  ],
+  "tiny": true
+ }
+}

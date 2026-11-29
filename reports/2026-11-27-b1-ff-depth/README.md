@@ -1,4 +1,4 @@
-# B1: layer-local learning composes with depth on CIFAR, then plateaus — and trails backprop by 12-23 pp
+# B1: layer-local learning composes with depth on CIFAR, then plateaus — and trails backprop by 12-23 pp (5-9 pp with aux heads, not closed by width)
 
 **2026-11-27** · verdict for B1. Origin: Random-Ideas PR #46 (`2026-11-11-forward-forward-negatives`) and PR #60
 (`2026-11-25-ff-selfsup-pairwise`). Code: `experiments/b1_ff_depth/b1_depth.py`. Results:
@@ -84,12 +84,66 @@ weakest readout, which is the FF-style setting (one linear readout per layer). T
 than in those papers. What this report adds is a controlled three-way decomposition (bp / local CE / FF goodness) at
 equal architecture with a full per-block depth curve, showing where each rule stops composing.
 
-## Follow-up (running): B1b
+## Follow-up B1b (2026-11-28/29): is the gap locality, or the weak local objective?  P1 FAIL, P2 FAIL
 
-Is the 16 pp locality cost locality itself, or the weak local objective? `local_aux` (Belilovsky-style conv + 2×2-pool
-auxiliary head) and `local_rec` (InfoPro-style reconstruction term) at depth {8, 12}, same seeds and epochs, with a
-pre-stated parity bar (within 3 pp of bp at d8 on CIFAR-10) and plateau bar (block 12 beats block 6 by ≥2 pp).
-See `experiments/b1_ff_depth/README.md`.
+Two stronger local objectives at depth {8, 12}, same seeds, epochs and schedule as the main sweep:
+- **`local_aux`**: Belilovsky-style auxiliary head per block (conv + 2×2 pool + linear) instead of linear-on-GAP.
+- **`local_rec_clip`**: local CE plus an InfoPro-style 1×1 reconstruction of the block input (weight 1), with the
+  gradient norm clipped to 1.0. The unclipped `local_rec` diverged at the first 256-wide block in every seed (probes at
+  chance from block 5 on), so the clipped variant was written down as the repair before re-running. The unclipped
+  cells are kept in the results as an instrument failure.
+
+Pre-stated: **P1**, the best variant is within 3 pp of `bp` at d8 on CIFAR-10. **P2**, `local_rec_clip`'s block-12
+probe beats its block-6 probe by ≥2 pp on CIFAR-10 at d12 (the plateau lifts).
+
+| depth-8 test accuracy, 3 seeds | CIFAR-10 | CIFAR-100 |
+|---|---|---|
+| `bp` | 0.932 | 0.727 |
+| `local_aux` | 0.873 ± 0.001 | 0.654 ± 0.001 |
+| `local_rec_clip` | 0.764 ± 0.005 | 0.486 ± 0.004 |
+| `local_ce` (main sweep) | 0.768 | 0.513 |
+
+- **P1: FAIL.** `local_aux` closes about two thirds of the local-CE gap (16.4 pp down to 5.8 pp on CIFAR-10) but not
+  parity. It also moves the plateau *earlier*: its probe saturates at block 4 (CIFAR-10) and peaks at block 5 then
+  declines on CIFAR-100 (0.654 → 0.632 by block 12).
+- **P2: FAIL.** `local_rec_clip` gains only +0.5 pp from block 6 to block 12 on CIFAR-10 (+1.1 pp on CIFAR-100, which
+  then also declines after block 8). It is indistinguishable from plain local CE (0.765 vs 0.766 at d12): with
+  clipping, the reconstruction term at weight 1 neither helps nor hurts. We did not tune its weight further, as no new
+  bar was stated for that.
+
+![B1b block curves](fig3_b1b_objectives.png)
+
+## Follow-up B1c (2026-11-28/29): does width close the gap?  W1 FAIL, W2 FAIL
+
+Prior work (arXiv 2610.00753) reports that width lets greedy layer-wise self-supervised learning rival backprop, and
+Belilovsky et al. used wide blocks. B1c multiplies every block's channels by 2 and 4 (`B1_WMULT`) for `bp` and
+`local_aux` at depth 8, 3 seeds. Pre-stated: **W1**, within 3 pp at ×4 on CIFAR-10. **W2**, the ×4 gap is ≥2 pp smaller
+than the ×1 gap of 5.8 pp.
+
+| depth 8, gap = bp − local_aux | ×1 | ×2 | ×4 |
+|---|---|---|---|
+| CIFAR-10 bp / local_aux | 0.932 / 0.873 | 0.939 / 0.884 | 0.942 / 0.889 |
+| CIFAR-10 gap | 5.8 pp | 5.5 pp | **5.3 pp** |
+| CIFAR-100 bp / local_aux | 0.727 / 0.654 | 0.753 / 0.662 | 0.769 / 0.675 |
+| CIFAR-100 gap | 7.3 pp | 9.1 pp | **9.3 pp** |
+
+Seed std ≤ 0.0025 in every cell.
+
+- **W1: FAIL** (5.3 pp at ×4).
+- **W2: FAIL.** The gap shrinks by only 0.5 pp on CIFAR-10 and *widens* by 2 pp on CIFAR-100, because backprop gains
+  more from width (+4.2 pp) than the local learner (+2.2 pp). The local learner's early plateau (block 3-4) is the same
+  at every width.
+
+![B1c width](fig4_b1c_width.png)
+
+## Overall B1 conclusion
+
+At controlled architecture and schedule on CIFAR, greedy layer-local supervised learning trails backprop by 5-9 pp even
+with the strongest objective tried (conv auxiliary heads), 16x more parameters (×4 width), and depth-× more optimisation
+steps. The gap does not shrink with width, and every local objective stops composing after 4-8 blocks. The
+reconstruction repair for information collapse, at the weight tried, did not lift the plateau. B1 is closed; the
+LLM-scale sequel is already covered by published work (see `HYPOTHESES.md`). Figures for B1b/B1c:
+`make_figures_b1bc.py`; results in `results/b1_ff_depth/{1309619,1309620}` (B1b) and `{1309642,1309643}` (B1c).
 
 ## Caveats
 
@@ -97,5 +151,6 @@ See `experiments/b1_ff_depth/README.md`.
   Local rules may prefer other learning rates. The FF arm especially got no tuning beyond the MNIST recipe.
 - `ff` readout uses a neutral label overlay with linear probes. Hinton's goodness-over-all-labels readout was not
   tried, though on MNIST the two readouts were close.
+- B1b/B1c used one learning-rate recipe; the aux-head variant had one conv layer more in its readout than bp.
 - Each local block trains for 40 epochs on a frozen base, so local rules used up to 12× backprop's per-block
   optimisation. A shorter local schedule could only make them look worse.

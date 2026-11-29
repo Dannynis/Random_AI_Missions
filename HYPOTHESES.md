@@ -39,7 +39,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 
 ## Tier B: scale checks that settle open questions
 
-### B1. Forward-Forward: is the loss the problem, not locality?  (`running`: depth sweep done, `reports/2026-11-27-b1-ff-depth` — H1 FAIL, H2 PASS with plateau; B1b P1 FAIL; B1b-P2 rerun and B1c width sweep running)
+### B1. Forward-Forward: is the loss the problem, not locality?  (`done`: `reports/2026-11-27-b1-ff-depth` — H1 FAIL, H2 PASS with plateau; B1b P1/P2 FAIL; B1c W1/W2 FAIL)
 - **Origin:** PR #46 (MNIST: Hinton recipe 7.26 % error, pairwise loss 1.98 %, local cross-entropy 1.49 %, backprop
   1.85 %) and PR #60 (label-free pairwise FF 2.11 %, threshold 4.03 %). Both found locality is free and the threshold
   loss is the cost, but on MNIST **depth adds nothing** for a local learner.
@@ -57,8 +57,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **B1b result (2026-11-28):** P1 FAIL — the Belilovsky-style aux head (`local_aux`) reaches 0.874 at d8 CIFAR-10
   against bp 0.932 (5.8 pp gap, 3/3 seeds) and plateaus at block 4. `local_rec` diverged at the first 256-wide block in
   every seed; P2 is being re-run with a gradient-clipped variant (`local_rec_clip`).
-- **B1c (running):** does width close the gap? bp vs local_aux at width ×2/×4, d8, 3 seeds (arXiv 2610.00753 reports
-  that width lets greedy layer-wise SSL rival backprop). Pass: within 3 pp at ×4 on CIFAR-10.
+- **B1b P2 result (2026-11-29):** FAIL — the clipped reconstruction variant gains +0.5 pp from block 6 to 12 and is
+  indistinguishable from plain local CE (0.765 vs 0.766, d12 CIFAR-10).
+- **B1c result (2026-11-29):** W1/W2 FAIL — at ×4 width the bp − local_aux gap is 5.3 pp on CIFAR-10 (×1: 5.8 pp) and
+  widens on CIFAR-100 (7.3 → 9.3 pp), because backprop gains more from width. Closed.
 - **LLM-scale sequel: covered.** arXiv 2610.04867 (NeurIPS 2026) already measures greedy local LM pretraining at
   125M-400M (K = 2/4 blocks, attention aux heads recover 22-41 % of the gap); SOLO (arXiv 2609.35440) goes to 1B+. Not
   building it unless a new angle appears.
