@@ -9,7 +9,7 @@ under it.
 
 **Question.** At equal rate (bits per sentence), how does the gist codec compare with
 1. **lossless** arithmetic coding of the exact sentence under a pretrained causal LM (GPT-2 to Qwen2.5-7B), and
-2. a **lossy** "paraphrase, then code" arm: an instruction-tuned LLM proposes paraphrases, the encoder sends the
+2. a **lossy** "paraphrase, then code" arm: an instruction-tuned LLM (Qwen2.5-3B-Instruct) proposes paraphrases, the encoder sends the
    cheapest one (under the coding LM) that an encoder-side NLI guard accepts, and the decoder needs only the LM?
 
 ## Protocol (`c1_bench.py`, `run.sh`)
@@ -20,11 +20,11 @@ under it.
   A larger set of 1012 sentences (12 + the first 1000 held-out) is reported too.
 - **Lossless rate.** `-Σ log2 p(token | start, context)` over the sentence plus a newline terminator, plus 2 bits of
   arithmetic-coder overhead. Two shared contexts: the bare document-start token (`bos`), and a fixed one-line prompt
-  (`prompt`). The prompt is part of the codebook, like the gist codec's corpus. Models: GPT-2 (124M), GPT-2 XL (1.5B),
+  (`prompt`). The prompt is part of the codebook, like the gist codec's corpus. Models: GPT-2 (124M), GPT-2 medium (355M),
   Qwen2.5 0.5B / 1.5B / 3B / 7B base.
 - **Gist rate.** Digits × log2(10) from the PR #64 results. This ignores the delimiters the integer code also needs,
   so it favours the gist codec.
-- **Lossy arm.** Qwen2.5-7B-Instruct samples 16 candidates per sentence (8 "paraphrase, keep the full meaning", 8
+- **Lossy arm.** Qwen2.5-3B-Instruct samples 16 candidates per sentence (8 "paraphrase, keep the full meaning", 8
   "rewrite as simply and briefly as possible"; T = 0.9, top-p 0.95). Candidates plus the original are coded under
   Qwen2.5-7B with the `prompt` context, and also under Qwen2.5-1.5B to see the coder-size effect.
   - The encoder-side guard is `cross-encoder/nli-roberta-base` bidirectional entailment. It is never a judge.
@@ -63,5 +63,5 @@ under it.
 
 ## Compute
 
-One 48 GB GPU, a few hours: LM scoring of about 1000 sentences per model, plus about 16k sampled paraphrases from a 7B
-instruct model.
+One 48 GB GPU, a few hours: LM scoring of about 1000 sentences per model, plus about 16k sampled paraphrases from a 3B
+instruct model. The paraphraser is 3B rather than 7B to stay within the disk budget for model weights.

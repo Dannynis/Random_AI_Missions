@@ -11,8 +11,8 @@ if [ "${1:-}" = "tiny" ]; then
   LMS=${C1_LMS:-"gpt2 Qwen/Qwen2.5-0.5B"}
   PAIRS=${C1_PAIRS:-"Qwen/Qwen2.5-0.5B:Qwen/Qwen2.5-0.5B-Instruct"}
 else
-  LMS=${C1_LMS:-"gpt2 gpt2-xl Qwen/Qwen2.5-0.5B Qwen/Qwen2.5-1.5B Qwen/Qwen2.5-3B Qwen/Qwen2.5-7B"}
-  PAIRS=${C1_PAIRS:-"Qwen/Qwen2.5-7B:Qwen/Qwen2.5-7B-Instruct Qwen/Qwen2.5-1.5B:Qwen/Qwen2.5-7B-Instruct"}
+  LMS=${C1_LMS:-"gpt2 gpt2-medium Qwen/Qwen2.5-0.5B Qwen/Qwen2.5-1.5B Qwen/Qwen2.5-3B Qwen/Qwen2.5-7B"}
+  PAIRS=${C1_PAIRS:-"Qwen/Qwen2.5-7B:Qwen/Qwen2.5-3B-Instruct Qwen/Qwen2.5-1.5B:Qwen/Qwen2.5-3B-Instruct"}
 fi
 python c1_bench.py data
 for m in $LMS; do python c1_bench.py bits "$m"; done
