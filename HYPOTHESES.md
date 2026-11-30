@@ -106,7 +106,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 ### B6. Adversarial audio evaluation: simulated versus real channel transfer  (`todo`, manual)
 - **Origin:** PR #13. Not to be run automatically; listed for the owner to drive.
 
-### B7. Learned query policies where typicality is a poor prior  (`running`: step 1 PASS, `reports/2026-11-26-b7-hard-al`; policy build justified)
+### B7. Learned query policies where typicality is a poor prior  (`done`: step 1 PASS `reports/2026-11-26-b7-hard-al`; step 2 P1/P2/P3 FAIL `reports/2026-11-30-b7-policy`)
 - **Origin:** A2 (2026-11-24): on clean CIFAR with DINOv2 features TypiClust leaves about 0.001 AUC of headroom and no
   learned policy beats it. Typicality should fail on noisy labels (CIFAR-10N) and long-tailed pools.
 - **Strong test:** the A2 pipeline on CIFAR-10N (worst label set) and a long-tailed CIFAR-100 pool, 10 seeds; policy
@@ -121,6 +121,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   on synthetic hard 10-way tasks from CIFAR-100 classes 0-49, vs TypiClust / Coreset / Margin / BADGE and a
   DIRECT-style baseline on the step-1 pools, ViT-B/L/g, 10 seeds, plus a no-regime-features ablation. Pre-stated
   P1-P3 in `experiments/b7_hard_al/README.md`. Missing baseline: the ICML 2026 foundation-prior method (arXiv 2606.07630).
+- **Step 2 result (2026-11-30, ViT-B, 10 seeds):** P1/P2/P3 FAIL, direction closed. Linear readout, the policy vs
+  TypiClust: −0.001 (long tail), +0.014 (sym, 6/10), −0.040 (asym). It trails the per-regime best fixed rule by
+  0.03-0.05 everywhere. Regime features help on long tail (+0.020, 9/10) and sym noise (+0.032) but hurt on asym. The
+  DIRECT-style baseline does not beat TypiClust on the long tail either. The ViT-L/g replications were cancelled.
+  Remaining lever, not a learned policy: detect the regime, then apply the fixed rule.
 
 ### B8. Exemplar selection for a memory (nearest-neighbour) classifier at scale  (`done`: `reports/2026-11-28-b8-exemplar-select` — H1 PASS, H2 FAIL)
 - **Origin:** Random-Ideas PR #62 (`2026-11-27-memory-exemplar-select`). On 47-way class-incremental EMNIST with a
@@ -135,6 +140,16 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   one class mean (NCM) beats every real-exemplar memory up to 40/class (−0.020, 0/10 seeds). k-means centroids as
   memory reach 0.885, within 0.002 of storing every image; this multi-prototype result is already published (FeNeC,
   arXiv 2503.14301). No follow-up.
+
+### C1. An LLM as the shared codebook for sentences vs the gist codec  (`running`)
+- **Origin:** Random-Ideas `sentence_expression/lossy/` (PRs #30, #48, #64). The best gist code is 20.8 digits
+  (≈69 bits) per sentence at NLI 0.673 (CoLA guard, 9 numbers). It was never compared with coding the sentence under a
+  large LM.
+- **Strong test:** lossless LM code length (GPT-2 → Qwen2.5-7B) and a lossy paraphrase-then-code arm (7B instruct
+  proposes, an NLI guard filters, the cheapest is sent) on the codec's own test set and judges. Pre-stated L1-L3 in
+  `experiments/c1_llm_sentence_codec/README.md`.
+- **Prior work:** LLMZip and Delétang et al. cover lossless LLM compression of long text. 2025-26 papers cover lossy
+  LLM text compression. The new part is the head-to-head at equal bits with the retrieval-edit code.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
