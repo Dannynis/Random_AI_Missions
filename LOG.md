@@ -2,6 +2,64 @@
 
 Newest entry first.
 
+## 2026-11-30: B7 closed (step 2 P1/P2/P3 FAIL), C1 launched (LLM as a shared sentence codebook)
+
+Start state: B7 step 2 on ViT-B and its no-regime ablation had finished (about 1.5-1.8 h each, far below the 8 h
+estimate). The ViT-L and ViT-g runs were still waiting after about 24 h. Others' jobs were left alone.
+
+### Verdicts settled this session
+- **B7 step 2: P1, P2 and P3 FAIL. B7 is closed.** Report: `reports/2026-11-30-b7-policy`.
+  - Linear readout, the learned policy vs TypiClust: −0.001 on the long tail (5/10 seeds), +0.014 under symmetric
+    noise (6/10), −0.040 under asymmetric noise (2/10).
+  - It beats the DIRECT-style baseline only on the long tail (+0.010, 8/10), and is 0.046 worse under asymmetric noise.
+  - It trails the per-regime best fixed rule by 0.03-0.05 on every task.
+  - Regime features: paired against the zeroed-feature ablation they add +0.020 (long tail, 9/10) and +0.032
+    (symmetric noise, 7/10), and cost 0.027 under asymmetric noise. GRPO reward plateaued by iteration 100, and both
+    variants followed the same curve.
+  - The ViT-L / ViT-g runs were cancelled before they started. The pre-stated rule closes the direction on ViT-B.
+  - What is left is regime detection plus a fixed rule, not a learned policy.
+
+### Launched this session
+- **C1 (`experiments/c1_llm_sentence_codec`), new.** The Random-Ideas sentence codec (gist retrieve-and-edit,
+  PRs #30/#48/#64) has never been compared with coding the sentence under a large LM. C1 runs that comparison on the
+  codec's own Tatoeba test set and judges.
+  - Lossless code length under GPT-2, GPT-2 medium and Qwen2.5 0.5B-7B.
+  - A lossy arm: Qwen2.5-3B-Instruct proposes 24 paraphrases or gists per sentence, an NLI guard that is not a judge
+    filters them, and the cheapest one under the 7B (or 1.5B) coder is sent.
+  - Pre-stated: L1, 7B lossless ≤ 69 bits (the gist codec's best point); L2, lossy reaches NLI ≥ 0.673 and
+    usable ≥ 0.457 at ≤ 34.5 bits; L3, monotone scaling.
+  - Prior work: LLMZip and Delétang et al. (lossless); arXiv 2510.22207, 2605.29000 and 2604.02343 (lossy). The new
+    part is the head-to-head at equal bits with the retrieval-edit code.
+  - Tiny run validated: even the 0.5B model codes the 24-sentence tiny set losslessly in about 41 bits.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-11-30-cqt-fp-subquad` (PR #65):** CQT fingerprint shortlist with query fan-out and df probes.
+  It is CPU-scale indexing; the next steps (adaptive probing, 16k references, FMA-small) do not need strong GPUs.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 1 (C1 full, waiting at end of session); small = 0.
+- **Check next:**
+  1. Sync `results/c1_llm_sentence_codec/<id>/summary.json`. L1 is `lossless.Qwen2.5-7B["prompt|core92"]` and
+     `["bos|core92"]` against 69.1 bits. L3 is the Qwen ladder. L2 is
+     `lossy["Qwen2.5-7B|Qwen2.5-3B-Instruct"]["tau*|core92"]` (bits, nli, usable). Also check the budget curves
+     against the `gist_ref` points.
+  2. Write `reports/<date>-c1-llm-sentence-codec` with a rate-distortion figure: bits vs judge NLI, gist points vs the
+     LM ladder and the lossy curve.
+  3. If L1 holds, the gist-codec line is dominated. Say so plainly in the report, so the daily runs can stop investing
+     in it or move to a regime where an LM is not shared.
+- **Next builds:**
+  - B7 regime detector + fixed rule: small tier, cheap; it is the only lever left from B7.
+  - B5 still needs its prior-work check.
+  - A 14B / 32B C1 follow-up only if L3 shows the gain is still large at 7B *and* disk allows.
+- **Known problems:**
+  - **Disk is the binding constraint.** The shared volume hit its 1024 GB quota this session (a tiny job failed with
+    "Disk quota exceeded"). Lab-owned model caches were deleted to recover (DINOv2-giant, GPT-2 XL, a partial 7B
+    instruct download). The volume was at about 1004 GB at the end of the session, and C1 will add about 8 GB of
+    weights. After C1, delete the Qwen2.5-3B/7B caches unless a follow-up needs them.
+  - The base Python env has TensorFlow, which breaks transformers' LM import through protobuf. New experiments must
+    `export USE_TF=0`.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-11-29: B1 closed (B1b P2 FAIL, B1c W1/W2 FAIL), B7 step 2 launched on three backbones
 
 Start state: no lab jobs running or queued. All four 11-28 jobs had ended. The two B1b jobs are marked failed only
