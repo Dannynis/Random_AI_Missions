@@ -24,8 +24,8 @@ under it.
   Qwen2.5 0.5B / 1.5B / 3B / 7B base.
 - **Gist rate.** Digits × log2(10) from the PR #64 results. This ignores the delimiters the integer code also needs,
   so it favours the gist codec.
-- **Lossy arm.** Qwen2.5-3B-Instruct samples 16 candidates per sentence (8 "paraphrase, keep the full meaning", 8
-  "rewrite as simply and briefly as possible"; T = 0.9, top-p 0.95). Candidates plus the original are coded under
+- **Lossy arm.** Qwen2.5-3B-Instruct samples 24 candidates per sentence (8 "paraphrase, keep the full meaning", 8
+  "rewrite as simply and briefly as possible", 8 "the gist in as few words as possible"; T = 0.9, top-p 0.95). Candidates plus the original are coded under
   Qwen2.5-7B with the `prompt` context, and also under Qwen2.5-1.5B to see the coder-size effect.
   - The encoder-side guard is `cross-encoder/nli-roberta-base` bidirectional entailment. It is never a judge.
   - Two operating modes. **τ mode:** send the cheapest candidate with guard ≥ τ (τ ∈ {0.5, …, 0.95}); the original
@@ -63,5 +63,5 @@ under it.
 
 ## Compute
 
-One 48 GB GPU, a few hours: LM scoring of about 1000 sentences per model, plus about 16k sampled paraphrases from a 3B
+One 48 GB GPU, a few hours: LM scoring of about 1000 sentences per model, plus about 24k sampled paraphrases from a 3B
 instruct model. The paraphraser is 3B rather than 7B to stay within the disk budget for model weights.

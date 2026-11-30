@@ -33,7 +33,7 @@ OUT = RUN_DIR / "out"
 DATA = Path(os.environ.get("C1_DATA", Path(os.environ.get("HF_HOME", ".")) / "c1_codec"))
 TINY = os.environ.get("C1_TINY") == "1"
 N_EXTRA = int(os.environ.get("C1_N", "1000"))  # held-out sentences in the large set (first 80 = core)
-K_PARA = int(os.environ.get("C1_K", "16"))
+K_PARA = int(os.environ.get("C1_K", "24"))
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 LOG2E = 1.0 / math.log(2.0)
 AC_OVERHEAD = 2.0
@@ -192,6 +192,8 @@ PROMPTS = [
     "Paraphrase the following sentence. Keep its full meaning. Reply with the paraphrase only.\n\n{s}",
     "Rewrite the following sentence as simply and briefly as possible while keeping its meaning. "
     "Reply with the rewritten sentence only.\n\n{s}",
+    "Say the gist of the following sentence in as few words as possible, as a short sentence. "
+    "Reply with that sentence only.\n\n{s}",
 ]
 
 
