@@ -5,7 +5,7 @@
 # usage: run.sh [tiny]    (env: C1_LMS, C1_PAIRS="coder:instruct ...", C1_N, C1_K)
 set -euo pipefail
 cd "$(dirname "$0")"
-export TOKENIZERS_PARALLELISM=false
+export TOKENIZERS_PARALLELISM=false USE_TF=0 USE_FLAX=0
 if [ "${1:-}" = "tiny" ]; then
   export C1_TINY=1 C1_K=4
   LMS=${C1_LMS:-"gpt2 Qwen/Qwen2.5-0.5B"}
