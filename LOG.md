@@ -52,10 +52,8 @@ estimate). The ViT-L and ViT-g runs were still waiting after about 24 h. Others'
   - B5 still needs its prior-work check.
   - A 14B / 32B C1 follow-up only if L3 shows the gain is still large at 7B *and* disk allows.
 - **Known problems:**
-  - **Disk is the binding constraint.** The shared volume hit its 1024 GB quota this session (a tiny job failed with
-    "Disk quota exceeded"). Lab-owned model caches were deleted to recover (DINOv2-giant, GPT-2 XL, a partial 7B
-    instruct download). The volume was at about 1004 GB at the end of the session, and C1 will add about 8 GB of
-    weights. After C1, delete the Qwen2.5-3B/7B caches unless a follow-up needs them.
+  - **Disk is the binding constraint.** Storage ran out during model prefetch (one tiny run failed on it). Old
+    lab model caches were deleted to recover. After C1, delete the Qwen2.5-3B/7B weights unless a follow-up needs them.
   - The base Python env has TensorFlow, which breaks transformers' LM import through protobuf. New experiments must
     `export USE_TF=0`.
 - **Confidentiality:** grep clean apart from the known dataset-filename false positives.
