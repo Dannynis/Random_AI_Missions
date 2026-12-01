@@ -92,3 +92,24 @@ the step-1 evaluation pools.
 2606.07630), which coordinates a foundation model and a small model under imbalance and noise. A search found no
 meta-learned query policy for joint noise + imbalance. The foundation-prior method is not re-implemented here; it is
 the main missing baseline and is named in any report.
+
+## Step 3: detect the regime, then apply a fixed rule (`b7_switch.py`, `run.sh switch`)
+
+Step 2 closed the learned-policy direction. Its regime features did carry signal, though, and the per-regime best
+fixed rule beat everything. Step 3 tests the plain alternative: classify the regime, then hand the round to a fixed rule.
+
+- **Calibration (synthetic tasks only).** 12 tasks per regime (clean / long tail / symmetric / asymmetric noise), made
+  by the step-2 generator from CIFAR-100 classes 0-49. For each regime, the best of TypiClust / Coreset / Margin /
+  BADGE by mean AUC fixes the rule map. A 4-way logistic regime classifier is trained on the four step-2 regime
+  features plus log budget, recorded along TypiClust episodes. The evaluation pools are never used.
+- **Arms.** `switch`: TypiClust in round 1, then classifier → rule map, decided again every round. `switch_oracle`:
+  the true regime → rule map, an upper bound for the detector. The four fixed rules are run on the same seeds.
+- **Pre-stated (linear readout, 10 seeds, ViT-B features):**
+  - **S1:** `switch` beats TypiClust by ≥ 0.01 AUC on ≥ 8/10 seeds on at least 2 of the 3 hard tasks, and is never
+    more than 0.005 worse on any task.
+  - **S2:** `switch` is within 0.01 of the best fixed rule on every task.
+  - If S1 fails while `switch_oracle` passes, the detector is the bottleneck. If both fail, the synthetic rule map
+    does not transfer.
+- **Prior work.** Strategy selection for active learning: bandits over strategies (ALBL, Hsu & Lin, AAAI 2015) and
+  budget-regime selection (SelectAL, Hacohen & Weinshall, 2024; TCM). Neither selects on label-noise or imbalance
+  signals measured from the labelled set.
