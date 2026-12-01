@@ -2,6 +2,59 @@
 
 Newest entry first.
 
+## 2026-12-01: C1 settled (L1 PASS, L2/L3 FAIL), D1 and B7 step 3 launched
+
+Start state: no lab jobs were running or queued. C1 had finished in 51 minutes. Others' jobs were left alone.
+
+### Verdicts settled this session
+- **C1: L1 PASS, L2 FAIL, L3 FAIL.** Report: `reports/2026-12-01-c1-llm-sentence-codec` (rate-vs-NLI and ladder figures).
+  - L1: Qwen2.5-7B codes the exact sentence in 44.4 bits [41.7, 47.2] on the core 92, against 69.1 bits for the gist
+    codec's best lossy point (NLI 0.673). Even GPT-2 small with no prompt (57.0 bits) beats it.
+  - L2: the cheapest guarded paraphrase under the 7B coder costs 39.0 bits (NLI 0.878, usable 0.859). That is only
+    5 bits under lossless and far from the 34.5-bit bar. Short Tatoeba sentences leave little to paraphrase away.
+  - L3: the prompt-context rate is flat at 47.5 bits from 0.5B to 3B and drops to 44.4 at 7B, about 0.8 bits per
+    doubling. No 14B/32B follow-up.
+  - The gist retrieve-and-edit line is dominated wherever the decoder can hold an LM. The daily runs should stop
+    tuning it.
+
+### Launched this session
+- **D1 (`experiments/d1_dd_labels`), new.** Source: Random-Ideas PR #66 (`2026-12-01-dd-krr-logits`) and PRs #38/#50.
+  On MNIST, KRR-learned labels on random real images beat full-teacher KD on an unseen MLP. D1 asks whether that
+  holds on CIFAR-10/100 with ResNet-18 / ViT / MLP students against the strongest known baseline: an early-stopped
+  expert (Qin et al., NeurIPS 2024), with its epoch and temperature tuned on validation.
+  - IPC 10 / 50, 5 image sets × 2 inits.
+  - Pre-stated: D1, KRR beats the best teacher by ≥ 1 pt (8/10 wins) on ≥ 2 of 3 non-ConvNet students, on both
+    datasets. D2, the ½ KRR + ½ teacher mix beats the best teacher on ConvNet by ≥ 0.5 pt. D3 (descriptive), the
+    IPC-50 gap.
+  - Tiny run validated the teacher, KRR and selection stages.
+- **B7 step 3 (`experiments/b7_hard_al/b7_switch.py`).** This is the remaining lever from step 2: a regime detector
+  plus a fixed rule.
+  - The rule map and the 4-way logistic regime classifier are calibrated only on 48 synthetic tasks. Arms: `switch`
+    and `switch_oracle` (true regime), plus the 4 fixed rules, on ViT-B and ViT-L, 10 seeds.
+  - Pre-stated: S1, beats TypiClust by ≥ 0.01 on ≥ 8/10 seeds on ≥ 2 of 3 tasks, never > 0.005 worse; S2, within
+    0.01 of the best fixed rule everywhere.
+
+### Reviewed, not pursued
+- Random-Ideas `2026-12-01-dd-krr-logits` became D1. No other new daily branch since the last session.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (D1 CIFAR-10 and CIFAR-100, waiting at session end);
+  small = 2 (B7 step 3 ViT-B and ViT-L) plus the D1 tiny check finishing.
+- **Check next:**
+  1. D1: `results/d1_dd_labels/<id>/summary.json`. The keys are `criteria` (D1 counts per dataset, D2 flags) and
+     `cells[<ds>|ipc<k>|<student>]` (`krr_vs_tbest`, `mix_vs_tbest`, `tbest_vs_hard`). Also check `choice` for which
+     teacher epoch and T won: a late epoch winning would contradict Qin et al. Look at `krr_mse` against `krr_T*` in
+     `select_val.json`.
+  2. B7 step 3: `summary_switch.json` (criteria S1/S2), `switch_calib.json` (rule map, classifier train accuracy),
+     `switch_decisions.json` (which rule each round chose). The classifier is calibrated on 10-way tasks and tested on
+     a 100-way long-tail pool, so check that the imbalance features still separate.
+  3. Write the reports: `reports/<date>-d1-dd-labels` and a B7 step-3 section in `reports/2026-11-30-b7-policy`.
+- **Next builds:** B5 still needs its prior-work check. If D1 passes, scale it to Tiny-ImageNet / ImageNet-1k
+  subsets and to the KRR-kernel ablation (PR #66 next step 1).
+- **Known problems:** the small tier has no fast bf16, so D1-style runs are slow there: keep them on strong GPUs.
+  Disk: deleted the lab's Qwen2.5-3B / 3B-Instruct / 7B caches (about 27 GB).
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-11-30: B7 closed (step 2 P1/P2/P3 FAIL), C1 launched (LLM as a shared sentence codebook)
 
 Start state: B7 step 2 on ViT-B and its no-regime ablation had finished (about 1.5-1.8 h each, far below the 8 h
