@@ -141,7 +141,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   memory reach 0.885, within 0.002 of storing every image; this multi-prototype result is already published (FeNeC,
   arXiv 2503.14301). No follow-up.
 
-### C1. An LLM as the shared codebook for sentences vs the gist codec  (`running`)
+### C1. An LLM as the shared codebook for sentences vs the gist codec  (`done`: `reports/2026-12-01-c1-llm-sentence-codec` — L1 PASS, L2 FAIL, L3 FAIL)
 - **Origin:** Random-Ideas `sentence_expression/lossy/` (PRs #30, #48, #64). The best gist code is 20.8 digits
   (≈69 bits) per sentence at NLI 0.673 (CoLA guard, 9 numbers). It was never compared with coding the sentence under a
   large LM.
@@ -150,6 +150,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   `experiments/c1_llm_sentence_codec/README.md`.
 - **Prior work:** LLMZip and Delétang et al. cover lossless LLM compression of long text. 2025-26 papers cover lossy
   LLM text compression. The new part is the head-to-head at equal bits with the retrieval-edit code.
+- **Result (2026-12-01):** L1 PASS — Qwen2.5-7B codes the exact sentence in 44.4 bits [41.7, 47.2] vs the gist
+  codec's 69.1 bits at NLI 0.673; even GPT-2 small (57.0 bits, no prompt) beats it. L2 FAIL — the cheapest guarded
+  paraphrase costs 39.0 bits (NLI 0.878, usable 0.859), only 5 bits under lossless, far from 34.5. L3 FAIL — flat at
+  47.5 bits from 0.5B to 3B, 44.4 at 7B (~0.8 bits per doubling); no 14B/32B follow-up. The gist-codec line is dominated.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
