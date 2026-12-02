@@ -85,3 +85,46 @@ The learned policy (dark green) is never the best bar. Coreset owns the long tai
 ### 2. AUC by method, label-propagation readout
 
 ![AUC lp](fig2_auc_lp.png)
+
+## Step 3 (2026-12-02): detect the regime, then apply a fixed rule — S1 FAIL, S2 FAIL, B7 closed
+
+Step 2 left one lever, which was not a learned policy: classify the regime from the labelled set, then hand the
+round to the fixed rule that wins in that regime. `b7_switch.py` calibrates both the rule map and a 4-way logistic
+regime classifier only on 48 synthetic tasks built from CIFAR-100 classes 0-49. It then runs on the same three pools,
+with 10 seeds, on ViT-B/14 and ViT-L/14 features. `switch_oracle` gets the true regime, which separates detector
+errors from rule-map errors.
+
+Pre-stated (linear readout): **S1**, `switch` beats TypiClust by ≥ 0.01 on ≥ 8/10 seeds on ≥ 2 of 3 tasks and is
+never > 0.005 worse; **S2**, it is within 0.01 of the best fixed rule on every task.
+
+| Backbone | Task | switch − TypiClust (wins) | oracle − TypiClust (wins) | switch − best fixed rule |
+|---|---|---|---|---|
+| ViT-B | long tail | −0.010 (0/10) | +0.028 (10/10) | −0.038 (vs Coreset) |
+| ViT-B | sym 40 % | +0.066 (9/10) | +0.034 (8/10) | +0.021 (vs Margin) |
+| ViT-B | asym 40 % | +0.022 (6/10) | −0.000 (2/10) | +0.015 (vs Margin) |
+| ViT-L | long tail | +0.000 (2/10) | +0.033 (10/10) | −0.033 (vs Coreset) |
+| ViT-L | sym 40 % | −0.000 (0/10) | −0.000 (0/10) | −0.060 (vs Margin) |
+| ViT-L | asym 40 % | −0.003 (2/10) | 0.000 (0/10) | −0.062 (vs Margin) |
+
+- **S1 FAIL on both backbones** (1 and 0 task hits). **S2 FAIL**: the switch is 0.03-0.06 below the best fixed rule
+  on the long tail on both backbones, and on both noise tasks on ViT-L.
+- **Two separate failures.**
+  - *The detector.* The 4-way classifier reaches only 74-76 % accuracy on its own synthetic training tasks. On the
+    100-way long-tail pool it says "long tail" in only 5/110 (ViT-B) and 4/110 (ViT-L) rounds. Every other round it
+    calls noise. The imbalance features were learned on 10-way tasks and do not carry to 100 classes. It also mixes
+    up the two noise types: it calls the asymmetric pool "symmetric" in 78/110 and 99/110 rounds.
+    With the true regime, the same rule map would have gained +0.028 / +0.033 on the long tail, 10/10 seeds.
+  - *The rule map.* On ViT-L the synthetic tasks pick TypiClust for symmetric noise, but on the real pool Margin is
+    better by 0.06. Under asymmetric noise the synthetic tasks pick TypiClust on both backbones, while Margin wins on
+    the ViT-L pool. So even the oracle passes S1 only on ViT-B (long tail and sym), and it fails S2 everywhere except
+    the long tail.
+- The ViT-B noise gains are luck, not detection. On the symmetric pool the switch runs TypiClust in round 1, then
+  BADGE, and that sequence beats both pure rules (+0.066). On the asymmetric pool its gain (+0.022, 6/10) comes from
+  *mis*-detecting symmetric noise and running BADGE. Neither gain replicates on ViT-L, where the rule map sends
+  both noise regimes to TypiClust.
+
+**Decision.** B7 is closed. In this setup, picking an active-learning rule from cheap labelled-set statistics does not
+beat TypiClust reliably. The fixed rules' strengths are real (Coreset on long tails, Margin under noise), but neither
+a learned policy (step 2) nor a calibrated switch (step 3) finds them without peeking at the evaluation pools.
+
+![switch](fig3_switch.png)

@@ -106,7 +106,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 ### B6. Adversarial audio evaluation: simulated versus real channel transfer  (`todo`, manual)
 - **Origin:** PR #13. Not to be run automatically; listed for the owner to drive.
 
-### B7. Learned query policies where typicality is a poor prior  (`done`: step 1 PASS `reports/2026-11-26-b7-hard-al`; step 2 P1/P2/P3 FAIL `reports/2026-11-30-b7-policy`)
+### B7. Learned query policies where typicality is a poor prior  (`done`: step 1 PASS `reports/2026-11-26-b7-hard-al`; step 2 P1/P2/P3 FAIL, step 3 S1/S2 FAIL `reports/2026-11-30-b7-policy`)
 - **Origin:** A2 (2026-11-24): on clean CIFAR with DINOv2 features TypiClust leaves about 0.001 AUC of headroom and no
   learned policy beats it. Typicality should fail on noisy labels (CIFAR-10N) and long-tailed pools.
 - **Strong test:** the A2 pipeline on CIFAR-10N (worst label set) and a long-tailed CIFAR-100 pool, 10 seeds; policy
@@ -126,8 +126,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   0.03-0.05 everywhere. Regime features help on long tail (+0.020, 9/10) and sym noise (+0.032) but hurt on asym. The
   DIRECT-style baseline does not beat TypiClust on the long tail either. The ViT-L/g replications were cancelled.
   Remaining lever, not a learned policy: detect the regime, then apply the fixed rule.
-- **Step 3 (running, 2026-12-01):** regime detector + fixed rule (`b7_switch.py`), calibrated only on synthetic
-  tasks, with an oracle-regime upper bound. ViT-B and ViT-L, 10 seeds. Pre-stated S1/S2 in the README.
+- **Step 3 result (2026-12-02):** S1/S2 FAIL on ViT-B and ViT-L. The regime detector was calibrated on synthetic
+  10-way tasks and never recognises the 100-way long tail (it calls it noise). The synthetic rule map also picks
+  TypiClust where Margin wins on the ViT-L noisy pools. The oracle-regime switch gains +0.03 on the long tail
+  (10/10). B7 is closed.
 
 ### B8. Exemplar selection for a memory (nearest-neighbour) classifier at scale  (`done`: `reports/2026-11-28-b8-exemplar-select` — H1 PASS, H2 FAIL)
 - **Origin:** Random-Ideas PR #62 (`2026-11-27-memory-exemplar-select`). On 47-way class-incremental EMNIST with a
@@ -157,13 +159,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   paraphrase costs 39.0 bits (NLI 0.878, usable 0.859), only 5 bits under lossless, far from 34.5. L3 FAIL — flat at
   47.5 bits from 0.5B to 3B, 44.4 at 7B (~0.8 bits per doubling); no 14B/32B follow-up. The gist-codec line is dominated.
 
-### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`running`)
+### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
 - **Origin:** Random-Ideas PRs #38, #50, #66. On MNIST, KRR-learned labels on 10 random real images per class beat
   full-teacher KD on an unseen MLP by +1.65 pt (IPC 10) and +8.4 pt (IPC 1). The loss and the teacher's architecture
   were ruled out as the cause.
 - **Strong test:** CIFAR-10/100, IPC 10/50, ConvNet / ResNet-18 / ViT / MLP students. The baseline is an early-stopped
   expert with its epoch and T tuned on validation (Qin et al., NeurIPS 2024), plus the ½ KRR + ½ teacher mix.
   5 image sets × 2 inits. Pre-stated D1-D3 in `experiments/d1_dd_labels/README.md`.
+- **Result (2026-12-02):** D1 FAIL. On CIFAR-10, KRR labels pass on 0 of 3 non-ConvNet students against the tuned
+  early-stopped teacher (−0.9 to +0.6 pt). On CIFAR-100 they pass on 2 of 3 (ViT +1.5, MLP +4.6 pt, 10/10), but
+  ResNet-18 trails by 3.4 pt. D2 FAIL: the mix gains +2.4 pt on the CIFAR-10 ConvNet, but trails by 0.5 pt on CIFAR-100.
+  At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
+  help only weak-prior students (the MLP) at low IPC. Closed.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
