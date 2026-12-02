@@ -2,6 +2,59 @@
 
 Newest entry first.
 
+## 2026-12-02: D1 closed (D1/D2 FAIL), B7 closed (step 3 S1/S2 FAIL), A1 link-code follow-up launched
+
+Start state: no lab jobs were running or queued. D1 (both datasets) and B7 step 3 (both backbones) had finished.
+Others' jobs were left alone.
+
+### Verdicts settled this session
+- **D1: D1 FAIL, D2 FAIL.** Report: `reports/2026-12-02-d1-dd-labels`.
+  - CIFAR-10, IPC 10: KRR labels against the validation-tuned early-stopped teacher are −0.7 (ResNet-18), −0.9 (ViT)
+    and +0.6 pt (MLP), with no 8/10-win cell. CIFAR-100: +1.5 (ViT) and +4.6 pt (MLP), both 10/10, but −3.4 pt on
+    ResNet-18. D1 needs both datasets.
+  - D2: the ½ KRR + ½ teacher mix gains +2.4 pt on the CIFAR-10 ConvNet (9/10) but loses 0.5 pt on CIFAR-100.
+  - D3: at IPC 50 on CIFAR-100, KRR labels fall 15 pt behind on the CNNs, below hard labels. The MNIST result came from
+    a weak student (MLP) against an untuned teacher.
+  - Validation picked early teacher epochs on CIFAR-10 (as Qin et al. report) and the last one (40) on CIFAR-100.
+- **B7 step 3: S1 FAIL, S2 FAIL on ViT-B and ViT-L. B7 closed.** Section added to `reports/2026-11-30-b7-policy`.
+  - The regime classifier was calibrated on synthetic 10-way tasks. It recognises the 100-way long tail in only 4-5
+    of 110 rounds, and it calls asymmetric noise "symmetric" most of the time.
+  - The oracle-regime switch gains +0.03 on the long tail (10/10), so the detector is one bottleneck. The synthetic
+    rule map is the other: on the ViT-L pools it picks TypiClust where Margin wins by 0.06.
+  - The ViT-B noise gains came from lucky misdetection and do not replicate on ViT-L.
+
+### Launched this session
+- **A1 link-code follow-up (`run.sh ratematch`).** Source: Random-Ideas PR #67 (today's daily run). There, a K=9
+  rate-1/4 code that fills the 128-slot cycle exactly beat the repeated rate-1/2 K=7 code under CRC-8 by +0.03-0.04
+  at 1 % FA on the small model.
+  - The five trained full-size A1 models are re-scored with the three codes (k7r2, k7r4, k9r4). No retraining.
+  - 300 streams × 16 s, decoded at 8 and 16 s, PESQ 4.0. Channels: reverb, ota, ota_mp3, ota_noisy, ota_mit.
+  - Pre-stated R1/R2 in the A1 README. `legacy/wm_ratematch.py` is copied unchanged from PR #67.
+  - The tiny run passed (4 min). The full run is 3 jobs (seeds 0-1, 2-3, 4).
+  - Risk: the full-size model is near ceiling on `ota` (tiny: 0.94-1.0), so R1 may be limited by headroom. The
+    harder channels (ota_noisy, ota_mit) are the informative ones.
+
+### Reviewed, not pursued
+- **B3 (MoE routing by self-supervised features):** covered by c-BTM (arXiv 2303.14177) and a 1B-scale
+  parameter-free k-means router (arXiv 2605.12476). Dropped.
+- **B5 (growth controller vs size sweep at CIFAR):** a crowded literature (Firefly, GradMax, incremental growth).
+  The origin controller only tied a validation-picked static sweep on toys. Deprioritised.
+- **Random-Ideas `2026-12-02-watermark-rate-matched` (PR #67):** pursued as the A1 follow-up above.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 0; small = 3 (A1 ratematch).
+- **No strong-GPU job is queued.** The Tier A/B backlog is exhausted. A1, A2, A3, B1, B4, B7, B8, C1 and D1 are done;
+  B2, B3 and B5 are covered by prior work; B6 is manual. A new strong-GPU direction needs either a new daily-run idea
+  or the owner's choice. Candidate if R1 passes: A1 host-adaptive embedding strength (PR #67 next step 1). This would
+  be a training change on a strong GPU aimed at whole-recording failures.
+- **Check next:**
+  1. Pool `eval_rm_seed*.json` from the 3 ratematch runs. Score R1: `ota` and `ota@8s`, rule crc@1, `fa1.success`,
+     k9r4 − ours per seed. Score R2: reverb, ota_mp3, ota_noisy, ota_mit at 8 s. Also count the paired recordings
+     decoded by only one code (`per_rec`).
+  2. Write the result as a section in `reports/2026-11-24-a1-ota-watermark`.
+- **Known problems:** none new. The small tier was shared with the owner's jobs when ours were queued.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-01: C1 settled (L1 PASS, L2/L3 FAIL), D1 and B7 step 3 launched
 
 Start state: no lab jobs were running or queued. C1 had finished in 51 minutes. Others' jobs were left alone.
