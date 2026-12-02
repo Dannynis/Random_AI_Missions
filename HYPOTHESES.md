@@ -15,6 +15,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   audibility (PESQ / ViSQOL / SI-SNR), 16 and 32 bit payloads, 5 seeds. Report message success at <= 1 % false alarm,
   bit error rate, and detection AUC, per channel.
 - **Pass:** ours beats both baselines on re-recorded (speaker to microphone) channels by a clear margin at equal audibility.
+- **Link-code follow-up (running, 2026-12-02):** Random-Ideas PR #67 found that a K=9 rate-1/4 code that fills the
+  128-slot cycle exactly beats the repeated rate-1/2 code under CRC-8 by +0.03-0.04 at 1 % FA on the small model.
+  `run.sh ratematch` re-scores the 5 trained full-size models with that code (no retraining). Pre-stated R1/R2 in the
+  A1 README.
 - **Next after the simulated run (needs the owner's hardware):** play the 300 test streams of one seed through a real
   loudspeaker and record them with a phone / laptop microphone in two rooms; rerun the same receivers on the recordings.
 
@@ -88,6 +92,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   open is narrower: *does a dense model's own self-supervised features route better than a trained router* (the
   "features beat every router" finding) — worth a build only if that survives a read of DEMix A.5 and later
   routing-analysis papers. Deprioritised until then.
+- **Prior-work check 2 (2026-12-02): the narrow angle is covered too.** c-BTM (Gururangan et al. 2023, arXiv
+  2303.14177) routes experts by k-means clusters of a pretrained LM's context embeddings and compares against a
+  learned top-2 MoE. A parameter-free online-k-means router matches learned routers on perplexity at 1B scale
+  (arXiv 2605.12476). Dropped unless a new angle appears.
 
 ### B4. Neural cellular automata: persistence schedule  (`done`: `reports/2026-11-24-b4-nca-schedule`)
 - **Origin:** PRs #28, #44, #58. Reversed re-seed schedule (2 to 8) was best on 1 seed.
@@ -102,6 +110,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Origin:** nn_builder sessions, PRs #15, #32, #54. Ties a 5-size sweep at one third of the compute on toy tasks.
 - **Strong test:** ResNet / small ViT width-depth growth on CIFAR-10/100, versus ASHA at equal total compute,
   3-5 controller training seeds.
+- **Prior-work check (2026-12-02): crowded, weak origin.** Growing width and depth during training on CIFAR /
+  ImageNet is well covered: Firefly (arXiv 2102.08574), GradMax, and function-preserving incremental growth
+  (arXiv 2306.12700). On toy tasks the daily-run controller only *tied* a validation-picked static sweep (PR #15), and
+  its GRPO variants were negative (PRs #32, #54). A CIFAR build would most likely replicate "static sweep + validation
+  is enough". Deprioritised; not building without a sharper hypothesis.
 
 ### B6. Adversarial audio evaluation: simulated versus real channel transfer  (`todo`, manual)
 - **Origin:** PR #13. Not to be run automatically; listed for the owner to drive.
