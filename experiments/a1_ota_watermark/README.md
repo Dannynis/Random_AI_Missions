@@ -108,3 +108,28 @@ Results on `clean` / codec-only channels are reported but are not part of the cr
 (trained models can be read from `A1_CKPT`). Everything resumes
 from `$RUN_DIR/ckpt` and skips finished evaluation blocks. Audio is prepared by `prep_data.py` into `$A1_DATA`
 (default under `$HF_HOME`).
+
+## Follow-up (2026-12-02): rate-matched link code (`run.sh ratematch`)
+
+**Origin.** Random-Ideas PR #67 (`2026-12-02-watermark-rate-matched`). On the small CPU model (2 seeds, 200
+recordings), replacing the repeated rate-1/2 K=7 code under CRC-8 with a K=9 rate-1/4 code improved success at 1 % FA
+by +0.04 over the air at 8 s (0.680 → 0.722) and +0.03 at 16 s. The K=9 code's 4 × (16 + 8 + 8) = 128 bits fill the
+cycle exactly. It also won back about 27 % of the CRC's rate cost. Does that carry to the full-size model trained here,
+on 5 seeds and the harder channels?
+
+**Protocol.** The five trained models are reused (no retraining). The codeword bits are embedded by the same network,
+so only the link layer changes:
+- **Methods.** `ours` (K=7 r=1/2, repeated 2.13×), `ours_rmk7r4` (K=7 r=1/4, d_free 20) and `ours_rmk9r4` (K=9 r=1/4,
+  d_free 24, exact fill). All use CRC-8 with the `crc@1` rule, the joint timing search and partial chunks
+  (`legacy/wm_ratematch.py`, copied unchanged from PR #67).
+- **Streams.** 300 test streams per seed, 16 s each, decoded at 8 s and 16 s on the same streams (paired). Every
+  method is gain-matched to PESQ 4.0.
+- **Channels.** `reverb`, `ota`, `ota_mp3`, `ota_noisy` (unseen in training) and `ota_mit` (measured rooms, held out).
+- **Scoring.** Success at ≤ 1 % FA with two-fold thresholds on unmarked twins, as in every A1 table.
+
+**Pass / fail (stated before the run).**
+- **R1:** `ours_rmk9r4` beats `ours` on `ota` by ≥ 0.02 in mean success at 1 % FA over 5 seeds, at both 8 s and 16 s,
+  with a positive difference on ≥ 4/5 seeds in each.
+- **R2 (robustness):** the mean difference is ≥ 0 on each of `reverb`, `ota_mp3`, `ota_noisy` and `ota_mit` at 8 s.
+- If R1 and R2 pass, k9r4 replaces the repeated code as A1's default link layer. If only R1 passes, report it per channel.
+- Descriptive: the paired per-recording counts (decoded by only one code) and the decode-time cost (256 vs 64 states).

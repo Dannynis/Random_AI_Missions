@@ -204,6 +204,8 @@ def make_method(m, seed):
         return OursDec(seed, m[8:])
     if m in ("ours_eqinv", "ours_eqwf", "ours_eqwf2", "ours_eqneg"):
         return OursEQ(seed, m[7:])
+    if m.startswith("ours_rm"):                           # same model, rate-matched link code (Random-Ideas PR #67)
+        return OursRM(seed, m[7:])
     if m == "ours" or m.startswith("ours_k"):
         return Ours(seed, int(m[6:]) if m != "ours" else 16)
     if m == "audioseal":
@@ -335,6 +337,18 @@ class Ours:
         return {"slot_ber": p, "n_chunks": int(full.sum()), "cap_cal_bps": cap_cal,
                 "cap_refit_bps": wc.capacity_bits(ev) * sps, "cap_bsc_bps": (1 - h) * sps,
                 "payload_bps": self.k_info / (4 * wmx.N / wmx.SR), "rec_s": REC_S}
+
+
+class OursRM(Ours):
+    """Same embedder/decoder as ``ours``; the 24 framed bits (16 info + CRC-8) ride on a named convolutional code
+    from ``wm_ratematch.SCHEMES`` (e.g. k9r4: K=9 rate 1/4, exactly 128 slots) instead of the repeated rate-1/2 K=7 code."""
+
+    def __init__(self, seed, scheme):
+        import wm_ratematch as wrm
+        wrm.install()                                    # any-rate list Viterbi (identical for the rate-1/2 code)
+        super().__init__(seed, 16)
+        self.name = f"ours_rm{scheme}"
+        self.lay = wrm.RMLayout(k_info=16, r=8, seed=seed, scheme=scheme)
 
 
 class OursDec(Ours):

@@ -148,6 +148,13 @@ if [ "$MODE" = evalonly ]; then           # standard evaluation of already-train
   python run_a1.py summary
   exit 0
 fi
+if [ "$MODE" = ratematch ]; then          # link-code swap (Random-Ideas PR #67) on trained models from A1_CKPT; 16 s streams, decoded at 8 and 16 s
+  for s in $SEEDS; do
+    A1_REC_S=16 A1_DEC_S="8 16" python run_a1.py eval --seed "$s" --tag _rm --no_native --pesq_targets 4.0       --methods ours ours_rmk7r4 ours_rmk9r4 --conditions ${RM_CONDS:-reverb ota ota_mp3 ota_noisy ota_mit} ${RM_ARGS:-}
+  done
+  python run_a1.py summary
+  exit 0
+fi
 if [ "$MODE" = stress ]; then             # evaluation only, unseen channels; models from A1_CKPT
   for s in $SEEDS; do
     python run_a1.py eval --seed "$s" --tag _stress --conditions ota_noisy speed_1pct phone opus_12k aac_32k
