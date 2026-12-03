@@ -2,6 +2,53 @@
 
 Newest entry first.
 
+## 2026-12-03: compute unreachable all session; E1 (TF-SED on real recordings) built, not launched
+
+Start state: unknown. The compute could not be reached during the whole session, so the queue was not checked, no
+results were synced and nothing was submitted. Yesterday's three A1 ratematch jobs are unscored.
+
+### Verdicts settled this session
+- None. The A1 rate-matched link-code results (R1/R2) are still pending.
+
+### Built this session
+- **E1 (`experiments/e1_tfsed_real`), new.** Source: the TF-SED daily runs (PRs #18, #31, #47), synthetic scenes
+  only. The question is whether their findings hold on real sounds:
+  - an absolute-dB gate doubles GWRP T-F IoU (0.257 → 0.517);
+  - the ungated head is no better than a class-blind energy control;
+  - GWRP 0.9 is a hidden regression;
+  - the strong-label gap stays open.
+- Scenes: 20 ESC-50 foreground classes mixed into 8 ambient classes, plus unlabelled distractors, with exact T-F
+  ground truth. Splits are fold-disjoint (10k / 1k / 2k). A ±12 dB gain-shift test set probes the absolute gate.
+- Runs: 9 arms × 5 seeds, plus the energy control. The U-Net is 4× the daily-run width. Heads and metrics are
+  imported unchanged from the origin module.
+- Pre-stated in the README:
+  - R1: the gate gains ≥ +0.05 IoU on ≥ 4/5 seeds.
+  - R2: the gated head beats the energy control by ≥ +0.03.
+  - R3: d = 0.99 beats d = 0.9 by ≥ +0.05.
+- Prior work: Kong et al. TASLP 2019 introduced GWRP T-F segmentation (remixed DCASE, F1 0.218). It had no gate
+  and no class-blind control, and we found no later test of either.
+- Validated end to end only on a synthetic tree in the ESC-50 layout (`make_fake_esc50.py`). The loader for the
+  ESC-50 parquet mirror is untested.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-03-functa-offgrid` (PR #68):** a decisive CPU-scale negative. A continuous-coordinate
+  functa fit loses to resampling plus a pixel CNN (0.231 vs 0.913 train-agnostic, 0.856 vs 0.944 sampling-aware).
+  The daily run itself closes the functa-features thread. No GPU follow-up is worth running.
+
+### Handoff for the next session
+- **Running/queued:** unknown (last known: small = 3, A1 ratematch; strong = 0).
+- **First:** restore access and check the queue. Sync and score A1 ratematch as in the 2026-12-02 handoff (pool
+  `eval_rm_seed*.json`; R1 on `ota` / `ota@8s` crc@1 `fa1.success`; R2 on the harder channels). Write the section
+  in `reports/2026-11-24-a1-ota-watermark`.
+- **Then E1:** run the tiny check first, since the parquet loader is untested. Then the full run on one GPU. The
+  model is small, so the small tier should be enough; on a strong GPU it is much faster. Expect about 45 trainings
+  of 30 epochs on 10k scenes, and scene building takes a few minutes.
+- **Strong GPUs** are still idle without a strong-worthy build. E1 at width 32 is modest. Candidates for a strong
+  slot: an E1 scale-up with a pretrained audio backbone, if R1/R2 hold; A1 host-adaptive strength, if R1 passes.
+- **Known problems:** the compute was unreachable from the workstation all session (connection timeout; DNS and
+  general internet were fine).
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-02: D1 closed (D1/D2 FAIL), B7 closed (step 3 S1/S2 FAIL), A1 link-code follow-up launched
 
 Start state: no lab jobs were running or queued. D1 (both datasets) and B7 step 3 (both backbones) had finished.
