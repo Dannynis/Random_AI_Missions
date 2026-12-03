@@ -185,6 +185,17 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
   help only weak-prior students (the MLP) at low IPC. Closed.
 
+### E1. Weak-label T-F sound-event segmentation on real recordings  (`todo`, built, not yet run: `experiments/e1_tfsed_real`)
+- **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
+  from 0.257 to 0.517, and the ungated head was no better than a class-blind energy control. GWRP 0.9 was a hidden
+  regression. The strong-label gap (0.643) survived competitive masks and self-training.
+- **Strong test:** ESC-50 events mixed into ESC-50 ambient backgrounds, with exact T-F ground truth. Fold-disjoint
+  splits, a 4× wider U-Net, 9 arms × 5 seeds, a class-blind energy control, and a ±12 dB gain-shift probe.
+  Pre-stated R1 (gate), R2 (beats energy), R3 (decay) are in the README.
+- **Prior-work check (2026-12-03):** GWRP T-F segmentation is Kong et al. TASLP 2019 (arXiv 1804.04715), evaluated
+  on remixed DCASE 2018, F1 0.218, with no gate and no class-blind control. Weakly-labelled separation is covered by
+  arXiv 1911.02182 (a different objective). No test of a level gate on real-event mixtures was found.
+
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
 - B4 in full.
