@@ -117,3 +117,27 @@ needs several rooms / distances / devices and more seeds; (2) the audibility mat
 a formal ABX listening test — the one informal blind check (10 sets, one listener) did not separate the methods;
 (3) DeAR must be added as a baseline (in progress); (4) the simple-channel ablation must be run on the stress and real
 sets; (5) low-rate Opus after a real room is a genuine failure mode to characterise, not hide.
+
+## Follow-up (2026-12-04): rate-matched link code: R1 FAIL, R2 FAIL (ceiling)
+Source: Random-Ideas PR #67. The five trained models were re-scored with three link codes under CRC-8 (`crc@1`):
+the repeated rate-1/2 K=7 code (`ours`), K=7 rate-1/4 and K=9 rate-1/4, which fills the 128-slot cycle exactly. There
+was no retraining. Scoring used 300 paired streams per seed, PESQ 4.0, and success at ≤ 1 % FA (mean of 5 seeds).
+
+| channel | ours | K=7 r=1/4 | K=9 r=1/4 | K=9 − ours | seeds > 0 | decoded by K=9 only / ours only |
+|---|---|---|---|---|---|---|
+| ota, 16 s | 1.000 | 1.000 | 1.000 | +0.000 | 0/5 | 0 / 0 |
+| ota, 8 s | 0.999 | 0.999 | 1.000 | +0.001 | 1/5 | 1 / 0 |
+| ota_mit, 8 s | 0.999 | 0.999 | 0.998 | −0.001 | 0/5 | 0 / 1 |
+| ota_mp3, 8 s | 0.997 | 0.997 | 0.997 | +0.000 | 1/5 | 2 / 2 |
+| reverb, 8 s | 1.000 | 1.000 | 1.000 | +0.000 | 0/5 | 0 / 0 |
+| ota_noisy, 16 s | 0.981 | 0.984 | 0.985 | +0.004 | 3/5 | 11 / 5 |
+| ota_noisy, 8 s | 0.951 | 0.951 | 0.948 | −0.003 | 1/5 | 14 / 18 |
+
+- **R1 FAIL.** The pre-stated bar was +0.02 on `ota` at 8 s and 16 s. At PESQ 4.0 the full-size model already decodes
+  essentially every stream, so there is no headroom for a better code to show. The gain seen on the small CPU model
+  (+0.04) cannot appear here.
+- **R2 FAIL.** The only channel with headroom is `ota_noisy`. There the codes tie within noise: +0.004 at 16 s,
+  −0.003 at 8 s, with 14 vs 18 recordings decoded by only one code. This matches PR #67's own caveat: failures are
+  whole bad recordings, which a stronger code cannot rescue.
+- The repeated K=7 code stays the A1 default. A fair re-test would need a harder operating point (PESQ 4.5, where
+  plain `ours` drops to 0.76 on `ota`). Even then, the whole-recording failure mode limits what the link layer can add.
