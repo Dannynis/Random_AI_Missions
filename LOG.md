@@ -2,6 +2,62 @@
 
 Newest entry first.
 
+## 2026-12-04: A1 ratematch closed (R1/R2 FAIL), A1 realloc closed (P1 FAIL), E1 launched at two widths
+
+Start state: one lab job was running, the A1 reallocation `wfl` arm. The three A1 ratematch jobs and the `base`,
+`nolsd` and `wf` reallocation arms had finished. The compute was reachable again. Others' jobs were left alone.
+
+### Verdicts settled this session
+- **A1 rate-matched link code: R1 FAIL, R2 FAIL.** Section added to `reports/2026-11-24-a1-ota-watermark`.
+  - At PESQ 4.0, all three codes score 0.997-1.000 on `ota`, `ota_mit`, `ota_mp3` and `reverb` (5 seeds), so there
+    is no headroom for a better code.
+  - On `ota_noisy`, K=9 r=1/4 scores +0.004 at 16 s and −0.003 at 8 s. 14 vs 18 recordings were decoded by only one
+    code. Failures are whole bad recordings, as PR #67 warned.
+  - The repeated K=7 code stays.
+- **A1 spectral reallocation in training: P1 FAIL.** Same report, with a figure.
+  - `wf` as pre-stated collapses at matched PESQ (0.18 / 0.21 at PESQ 4.5). Without the LSD bound, the mark grows to
+    LSD 6.6 dB and must be scaled down too far. `nolsd` collapses the same way.
+  - `wfl` keeps the bound. It reaches 0.79 / 0.80, against 0.93 / 0.94 for the post-hoc curve on the untouched
+    model.
+  - Against fine-tuned `base`, `wfl` is +0.13 to +0.16 on both seeds. But the `base` fine-tune itself drops from
+    0.76 to 0.64, so `wfl` only ends about where the untouched model started.
+  - The post-hoc curve stays. No extra seeds were queued, since they would not change the decision.
+
+### Launched this session
+- **E1 (`experiments/e1_tfsed_real`): full run, plus a width-64 capacity check.** Each is 9 arms × 5 seeds plus the
+  energy control, one strong GPU each.
+  - The width-64 check was pre-stated in the README before any full result. R1-R3 are scored per width, and a
+    finding counts as robust only if it holds at both.
+  - Tiny runs passed at widths 8 and 64.
+  - Two fixes were needed:
+    - ESC-50 download: the mirror download stalls on the compute side, so it is now read from a pre-fetched copy
+      (`E1_ESC50_PARQUET`).
+    - Per-class AUC: it is now NaN, instead of an error, when a small split lacks a class.
+  - Two full-run attempts hit a hardware GPU fault on the same machine; it is now excluded.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-04-trig-snr-rank`:** a CPU-scale DSP study of ESPRIT rank under noise. Estimation noise
+  limits it, not rank, and constant-Q stays far ahead. There is no GPU angle.
+- **Prior-work check for an E1 scale-up** (weak T-F segmentation with a pretrained audio backbone, exact T-F ground
+  truth): we found nothing beyond Kong et al. 2019 and weak-label separation work. The direction looks open if R1/R2
+  hold.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E1 width 32 and width 64); small = 0.
+- **Check next:**
+  1. E1 `out/summary.json` for both runs. Score R1, R2 and R3 per width. Write
+     `reports/<date>-e1-tfsed-real` with the gain-shift and per-class tables. If a run was preempted, resubmit it
+     with the same env (`QUEUE.md`).
+  2. If R1/R2 hold at both widths, build the E1 scale-up: a pretrained audio backbone (PANNs-style CNN or an audio
+     transformer) under the same heads and metrics. That would be the next strong-GPU job.
+- **Needs the owner:**
+  - A1's post-hoc reallocation curve wins on decoding at equal PESQ, but the masking model rates it slightly more
+    audible. Only a listening test can settle that.
+  - Apart from E1 there is no strong-GPU work in the backlog. A new direction would help.
+- **Known problems:** one strong-tier machine has a faulty GPU and is now excluded. HF downloads on the compute
+  side are very slow.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-03: compute unreachable all session; E1 (TF-SED on real recordings) built, not launched
 
 Start state: unknown. The compute could not be reached during the whole session, so the queue was not checked, no

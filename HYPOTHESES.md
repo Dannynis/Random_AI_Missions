@@ -189,7 +189,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
   help only weak-prior students (the MLP) at low IPC. Closed.
 
-### E1. Weak-label T-F sound-event segmentation on real recordings  (`todo`, built, not yet run: `experiments/e1_tfsed_real`)
+### E1. Weak-label T-F sound-event segmentation on real recordings  (`running` since 2026-12-04: full run at width 32 plus a width-64 capacity check, `experiments/e1_tfsed_real`)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
   from 0.257 to 0.517, and the ungated head was no better than a class-blind energy control. GWRP 0.9 was a hidden
   regression. The strong-label gap (0.643) survived competitive masks and self-training.
