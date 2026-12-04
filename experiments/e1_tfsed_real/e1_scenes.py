@@ -75,9 +75,10 @@ def esc50_rows(folds):
         return
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
+    pq_dir = os.environ.get("E1_ESC50_PARQUET")  # optional folder holding the two mirror parquet files
     for f in ESC50_HF[1]:
-        t = pq.read_table(hf_hub_download(ESC50_HF[0], f, repo_type="dataset"),
-                          columns=["fold", "category", "audio"]).to_pylist()
+        src = (Path(pq_dir) / Path(f).name) if pq_dir else hf_hub_download(ESC50_HF[0], f, repo_type="dataset")
+        t = pq.read_table(src, columns=["fold", "category", "audio"]).to_pylist()
         for r in t:
             if r["fold"] in folds:
                 x, sr = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32", always_2d=True)
