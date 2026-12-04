@@ -375,7 +375,9 @@ async def orchestrate(mode, set_name, speaker_id=None):
 
 # ---------------------------------------------------------------- web
 def local_only(request):
-    if request.remote not in ("127.0.0.1", "::1"):
+    # A local port forward makes LAN clients arrive from 127.0.0.1, so also require a local Host header.
+    host = (request.host or "").rsplit(":", 1)[0].strip("[]").lower()
+    if request.remote not in ("127.0.0.1", "::1") or host not in ("localhost", "127.0.0.1", "::1"):
         raise web.HTTPForbidden(text="the control page is only served to this computer")
 
 
