@@ -15,10 +15,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   audibility (PESQ / ViSQOL / SI-SNR), 16 and 32 bit payloads, 5 seeds. Report message success at <= 1 % false alarm,
   bit error rate, and detection AUC, per channel.
 - **Pass:** ours beats both baselines on re-recorded (speaker to microphone) channels by a clear margin at equal audibility.
-- **Link-code follow-up (running, 2026-12-02):** Random-Ideas PR #67 found that a K=9 rate-1/4 code that fills the
-  128-slot cycle exactly beats the repeated rate-1/2 code under CRC-8 by +0.03-0.04 at 1 % FA on the small model.
-  `run.sh ratematch` re-scores the 5 trained full-size models with that code (no retraining). Pre-stated R1/R2 in the
-  A1 README.
+- **Link-code follow-up (done 2026-12-04, R1/R2 FAIL):** Random-Ideas PR #67's K=9 rate-1/4 code (+0.03-0.04 on the
+  small model) ties the repeated K=7 code on the 5 full-size models (0.997-1.000 on every air channel at PESQ 4.0;
+  −0.003 on `ota_noisy` 8 s). The full-size model has no link-layer headroom at that point.
+- **Spectral reallocation in training (running, 2026-12-04):** `run.sh realloc`. Pre-stated P1/P2 in the A1 README.
 - **Next after the simulated run (needs the owner's hardware):** play the 300 test streams of one seed through a real
   loudspeaker and record them with a phone / laptop microphone in two rooms; rerun the same receivers on the recordings.
 

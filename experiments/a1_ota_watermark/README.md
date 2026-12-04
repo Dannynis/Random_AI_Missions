@@ -134,6 +134,10 @@ so only the link layer changes:
 - If R1 and R2 pass, k9r4 replaces the repeated code as A1's default link layer. If only R1 passes, report it per channel.
 - Descriptive: the paired per-recording counts (decoded by only one code) and the decode-time cost (256 vs 64 states).
 
+**Result (2026-12-04): R1 FAIL, R2 FAIL.** At PESQ 4.0 all three codes sit at 0.997-1.000 on `ota`, `ota_mit`,
+`ota_mp3` and `reverb`, so the code has no room to help. On `ota_noisy` at 8 s, K=9 r=1/4 is −0.003. The repeated
+K=7 code stays the default. See `reports/2026-11-24-a1-ota-watermark`.
+
 ## Follow-up (2026-12-04): spectral reallocation built into training (`run.sh realloc`)
 
 **Origin.** A fixed transmit curve on ours' residual (`ours_eqwf`, water-filling from a measured room, ±6 dB) lifts
