@@ -133,3 +133,36 @@ so only the link layer changes:
 - **R2 (robustness):** the mean difference is ≥ 0 on each of `reverb`, `ota_mp3`, `ota_noisy` and `ota_mit` at 8 s.
 - If R1 and R2 pass, k9r4 replaces the repeated code as A1's default link layer. If only R1 passes, report it per channel.
 - Descriptive: the paired per-recording counts (decoded by only one code) and the decode-time cost (256 vs 64 states).
+
+## Follow-up (2026-12-04): spectral reallocation built into training (`run.sh realloc`)
+
+**Origin.** A fixed transmit curve on ours' residual (`ours_eqwf`, water-filling from a measured room, ±6 dB) lifts
+decoding at matched PESQ: 0.758 → 0.930 (simulated air) and 0.820 → 0.938 (measured rooms) at PESQ 4.5, and
+0.48/0.80 → 0.86/0.94 in the real room (set B). A curve from other speakers does as well, and the reversed curve
+fails, so the gain is a general reallocation (more energy above 2 kHz, less below 1 kHz), not room adaptation. Can
+training take it in, so the decoder co-adapts and the post-hoc step goes away?
+
+**Precondition check, done before the run (2026-12-04).** A differentiable perceptual proxy would let training find
+the allocation itself. The PEAQ-style masking model (`audibility.nmr`) was checked at PESQ-matched gains (seed 0, 40
+streams): at PESQ 4.5 the audible band-frame fraction is 0.015 (plain), 0.018 (`wf`), 0.009 (reversed) on speech.
+The masking model ranks the allocations opposite to PESQ-matched decoding, so an NMR penalty would steer training
+away from `wf`; a 300-step tiny run with it collapsed (bit error 0.50). No NMR arm is run. This also means part of
+the `wf` gain may sit in PESQ's blind spots: only a listening test can say whether `wf` is as inaudible as plain at
+equal PESQ.
+
+**Protocol.** Fine-tune the trained models (seeds 0, 1) for 10k steps, batch 32, lr 2e-4, same channel and schedule:
+- `base`: the original objective (LSD bound held at 1 dB), fixed energy ratio −20 dB. Control for extra training.
+- `nolsd`: the LSD bound removed, nothing else. Does dropping it let the encoder find a better allocation alone?
+- `wf`: the LSD bound removed and the fixed `wf_db` curve applied to the encoder output before the energy is set,
+  so the decoder trains on the reallocated mark. The curve is stored in the checkpoint and applied at evaluation.
+- Evaluation: 300 test streams per seed, 8 s, `ota` and `ota_mit`, every model gain-matched to PESQ 4.0 / 4.3 / 4.5,
+  rule `crc@1`, success at ≤ 1 % FA. Comparators: the untouched models, plain and with post-hoc `ours_eqwf`, on the
+  same streams (`results/a1_ota_watermark/1307346`, `1307349`).
+
+**Pass / fail (stated before the run).**
+- **P1 (co-adaptation adds):** fine-tuned `wf` beats post-hoc `ours_eqwf` by ≥ 0.02 at PESQ 4.5 on both `ota` and
+  `ota_mit` (mean of seeds 0, 1).
+- **P2 (the gain survives the training control):** fine-tuned `wf` beats fine-tuned `base` by ≥ 0.05 at PESQ 4.5 on
+  both channels, positive on both seeds.
+- **Guard:** fine-tuned `wf` is not worse than fine-tuned `base` by more than 0.01 at PESQ 4.0.
+- Descriptive: `nolsd` against `base` and `wf`; training bit error, LSD and NMR per arm.

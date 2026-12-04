@@ -490,9 +490,55 @@ def lsd(host, w):
     return (10 * torch.log10((Y + 1e-8) / (H + 1e-8))).pow(2).mean(-2).add(1e-9).sqrt().mean(-1)
 
 
+def apply_eq(w, eq_f, eq_db):
+    """Zero-phase spectral gain (curve eq_db in dB at frequencies eq_f) over each row of w."""
+    f = np.fft.rfftfreq(w.shape[-1], 1 / SR)
+    gain = torch.from_numpy(10 ** (np.interp(f, eq_f, eq_db) / 20)).float().to(w.device)
+    return torch.fft.irfft(torch.fft.rfft(w.float()) * gain, w.shape[-1])
+
+
 def embed_chunks(enc, host, bits, whr_db):
-    """host (B, S*N) aligned on the chunk grid, bits (B, S, K) -> watermark (B, S*N)."""
+    """host (B, S*N) aligned on the chunk grid, bits (B, S, K) -> watermark (B, S*N). An encoder trained with a fixed
+    transmit curve carries it as ``enc.eq = (f, db)``; the curve is applied before the energy is set."""
     B, S, _ = bits.shape
     h = host.reshape(B * S, N)
-    w = scale_to_whr(enc(h, bits.reshape(B * S, K)), h, whr_db)
+    w = enc(h, bits.reshape(B * S, K))
+    if getattr(enc, "eq", None) is not None:
+        w = apply_eq(w, *enc.eq)
+    w = scale_to_whr(w, h, whr_db)
     return w.reshape(B, S * N)
+
+
+# ---------------------------------------------------------------- differentiable masking-threshold loss
+def _bark(f):
+    return 13 * np.arctan(0.00076 * f) + 3.5 * np.arctan((f / 7500.0) ** 2)
+
+
+_NMR_CACHE = {}
+
+
+def nmr_db(host, w, n_fft=1024, hop=512):
+    """Per-row energy-mean noise-to-mask ratio (dB) of the mark w against the host's masking threshold, the torch
+    twin of ``audibility.nmr`` (Bark bands, Schroeder spreading, Johnston tonality offset). Differentiable in w; the
+    host side is held fixed."""
+    key = (n_fft, str(w.device))
+    if key not in _NMR_CACHE:
+        f = np.fft.rfftfreq(n_fft, 1 / SR); z = _bark(f)
+        nb = int(np.ceil(z.max())) + 1
+        band = np.minimum(z.astype(int), nb - 1)
+        M = np.zeros((nb, len(f))); M[band, np.arange(len(f))] = 1
+        zc = np.arange(nb) + 0.5
+        dz = zc[None, :] - zc[:, None]
+        sf_db = 15.81 + 7.5 * (dz + 0.474) - 17.5 * np.sqrt(1 + (dz + 0.474) ** 2)
+        t = lambda a: torch.tensor(a, dtype=torch.float32, device=w.device)
+        _NMR_CACHE[key] = (t(M), t(10 ** (sf_db / 10)), t(zc), torch.hann_window(n_fft, periodic=False, device=w.device))
+    M, S, zc, win = _NMR_CACHE[key]
+    spec = lambda x: torch.stft(x.float(), n_fft, hop, window=win, center=False, return_complex=True).abs().pow(2)
+    with torch.no_grad():
+        H = spec(host)                                                   # (B, F, T)
+        Eh = torch.einsum("bft,nf->btn", H, M) + 1e-12
+        gm = torch.exp(torch.log(H + 1e-12).mean(1)); am = H.mean(1) + 1e-12
+        alpha = (10 * torch.log10(gm / am + 1e-12) / -60.0).clamp(0, 1)[..., None]
+        thr = (Eh @ S) * 10 ** (-(alpha * (14.5 + zc) + (1 - alpha) * 5.5) / 10)
+    Ew = torch.einsum("bft,nf->btn", spec(w), M) + 1e-12
+    return 10 * torch.log10((Ew / thr).mean((1, 2)))

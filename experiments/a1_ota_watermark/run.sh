@@ -127,6 +127,15 @@ if [ "$MODE" = audioseal_ft ]; then       # AudioSeal fine-tuned on our training
   done
   exit 0
 fi
+if [ "$MODE" = realloc ]; then            # fine-tune the trained models ($INIT_DIR) with another objective ($TRAIN_ARGS), then
+  # the matched-PESQ evaluation of the fine-tuned model (A1_CKPT must stay unset, so "ours" is the fine-tuned one)
+  for s in ${SEEDS:-0 1}; do
+    python run_a1.py train --seed "$s" --init "$INIT_DIR" --steps "${STEPS:-10000}" --lr "${LR:-2e-4}" ${TRAIN_ARGS:-}
+    python run_a1.py eval --seed "$s" --tag "_rl${ARM:-}" --no_native --methods ours \
+      --conditions ${CONDS:-ota ota_mit} --pesq_targets ${PESQ_TARGETS:-4.0 4.3 4.5} --n_rec "${N_REC:-300}"
+  done
+  exit 0
+fi
 if [ "$MODE" = audibility ]; then         # SQUIM MOS, PEAQ-style NMR, STOI at the PESQ-matched gains; listening-test kit
   python audibility.py --seed "${SEED:-0}" --n "${N_AUD:-40}" --methods ${METHODS:-ours audioseal wavmark dear}     --targets ${PESQ_TARGETS:-4.0 4.3 4.5} --kit "$RUN_DIR/out/abx_kit"
   exit 0

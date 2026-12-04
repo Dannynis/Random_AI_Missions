@@ -86,12 +86,17 @@ def train(a):
         enc.load_state_dict(st["enc"]); dec.load_state_dict(st["dec"])
         say("initialised seed", a.seed, "from", os.path.basename(os.path.dirname(a.init.rstrip("/"))) or a.init)
     say("params enc", sum(p.numel() for p in enc.parameters()), "dec", sum(p.numel() for p in dec.parameters()))
+    if a.train_eq:                                # fixed transmit curve inside training (key of the curve file in $A1_ROOM_EQ)
+        eq = np.load(os.environ["A1_ROOM_EQ"])
+        a.eq_f, a.eq_db = eq["f"].tolist(), eq[a.train_eq].tolist()
+        enc.eq = (np.array(a.eq_f), np.array(a.eq_db))
+        say("transmit curve", a.train_eq, "range dB", round(min(a.eq_db), 1), round(max(a.eq_db), 1))
     corp = (wmx.Corpus("speech_train"), wmx.Corpus("music_train"))
     chan = wmx.Channel(DEV, "train")
     S = 3
     # the codec stage only codes the decoded middle chunk plus a margin wider than the decoder's receptive field
     span = (wmx.N - 6000, 2 * wmx.N + wmx.MAX_OFFSET + 6000)
-    run = {"loss": 0.0, "ber": 0.0, "lsd": 0.0, "n": 0}
+    run = {"loss": 0.0, "ber": 0.0, "lsd": 0.0, "nmr": 0.0, "n": 0}
     t1 = time.time(); t_data = 0.0
     while step < a.steps:
         step += 1
@@ -116,15 +121,18 @@ def train(a):
         a_ = min(1.0, max(0.0, (frac - 0.25) / 0.5))
         tgt = a.lsd_start + a_ * (a.lsd_target - a.lsd_start)
         tot = loss + float(frac >= 0.25) * a.lsd_weight * F.relu(d - tgt)
+        nm = wmx.nmr_db(host, w)                  # masking-threshold audibility of the mark at the training energy
+        if a.nmr_weight > 0:
+            tot = tot + a.nmr_weight * F.relu(nm - a.nmr_target).mean()
         opt.zero_grad(set_to_none=True); tot.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step(); sched.step()
-        run["loss"] += loss.item(); run["lsd"] += d.item(); run["n"] += 1
+        run["loss"] += loss.item(); run["lsd"] += d.item(); run["nmr"] += nm.mean().item(); run["n"] += 1
         run["ber"] += ((logits > 0).long() != bits[:, 1]).float().mean().item()
         if step % 100 == 0 or step == a.steps:
             n = run["n"]
             hist.append({"step": step, "loss": run["loss"] / n, "ber": run["ber"] / n, "lsd": run["lsd"] / n,
-                         "lsd_target": tgt, "s_per_step": (time.time() - t1) / n, "data_s": t_data / n})
+                         "nmr_db": run["nmr"] / n, "lsd_target": tgt, "s_per_step": (time.time() - t1) / n, "data_s": t_data / n})
             say(f"seed {a.seed} step {step}: " + ", ".join(f"{k}={v:.4g}" for k, v in hist[-1].items() if k != "step"))
             run = {k: 0.0 for k in run}; run["n"] = 0; t1 = time.time(); t_data = 0.0
         if step % a.ckpt_every == 0 or step == a.steps:
@@ -145,6 +153,8 @@ def load_ours(seed):
     ar = st["args"]
     enc, dec = wmx.Encoder(ch=ar["ch"], nblk=ar["nblk"]).to(DEV).eval(), wmx.Decoder().to(DEV).eval()
     enc.load_state_dict(st["enc"]); dec.load_state_dict(st["dec"])
+    if ar.get("eq_db"):                           # trained with a fixed transmit curve: it is part of the embedder
+        enc.eq = (np.array(ar["eq_f"]), np.array(ar["eq_db"]))
     return enc, dec, ar
 
 
@@ -840,6 +850,9 @@ def main():
     ap.add_argument("--lsd_start", type=float, default=8.0)
     ap.add_argument("--lsd_target", type=float, default=1.0)
     ap.add_argument("--lsd_weight", type=float, default=1.0)
+    ap.add_argument("--nmr_weight", type=float, default=0.0, help="weight of the hinge on the mark's NMR (dB)")
+    ap.add_argument("--nmr_target", type=float, default=0.0, help="NMR (dB) above which the hinge is active")
+    ap.add_argument("--train_eq", default="", help="fixed transmit curve inside training: key in $A1_ROOM_EQ, e.g. wf_db")
     ap.add_argument("--ckpt_every", type=int, default=500)
     ap.add_argument("--init", default="", help="directory with seed<N>_final.pt to fine-tune from")
     ap.add_argument("--n_rec", type=int, default=300)
