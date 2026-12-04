@@ -48,7 +48,8 @@ energy control.
   - `test_gain` re-renders the test scenes with a random global gain of ±12 dB. It is an eval-only probe of how much
     an *absolute* gate depends on calibrated level.
 - **Model.** The lineage's U-Net at width 32 (4× the daily-run width), AdamW 2e-3, one-cycle, 30 epochs, batch 32.
-  Heads and losses are imported unchanged (`legacy/tfsed_pooling.py`).
+  Heads and losses are imported unchanged (`legacy/tfsed_pooling.py`). The one edit there makes a per-class AUC NaN
+  (skipped in the mean) when a split has no positives for that class; it only matters at tiny scale.
 - **Arms (5 seeds each):**
   - `gwrp99`, `gwrp99_gate`
   - `gwrp995`, `gwrp995_gate`: the decay rescaled for the longer grid

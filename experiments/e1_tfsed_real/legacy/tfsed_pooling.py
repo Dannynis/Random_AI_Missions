@@ -328,6 +328,12 @@ def choose_iou_threshold(masks, data, grid=None) -> float:
     return float(grid[int(np.argmax(scores))])
 
 
+def _auc(t, s):
+    # lab guard (only change to this file): NaN instead of an error when a class has no positives in a small split
+    t = np.asarray(t)
+    return roc_auc_score(t, s) if 0 < t.mean() < 1 else np.nan
+
+
 def evaluate(masks, clips, data, iou_thr: float, classes) -> TFMetrics:
     """All T-F metrics for one model's predictions on ``data``."""
     C = data.labels.shape[1]
@@ -343,7 +349,7 @@ def evaluate(masks, clips, data, iou_thr: float, classes) -> TFMetrics:
         pos = np.flatnonzero(gc.ravel())
         s = np.concatenate([mc.ravel()[pos], mc.ravel()[neg]])
         t = np.concatenate([np.ones(len(pos)), np.zeros(len(neg))])
-        tf_aucs.append(roc_auc_score(t, s))
+        tf_aucs.append(_auc(t, s))
         # discriminative AUC: clips containing c, pixels dominated by some event
         pc = data.labels[:, c] > 0
         act = data.active[pc]
@@ -353,7 +359,7 @@ def evaluate(masks, clips, data, iou_thr: float, classes) -> TFMetrics:
         # frame AUC: GT frame active if >= 2 class pixels dominate
         fr_gt = gc.sum(-1) >= 2
         fr_s = mc.max(-1)
-        fr_aucs.append(roc_auc_score(fr_gt.ravel(), fr_s.ravel()))
+        fr_aucs.append(_auc(fr_gt.ravel(), fr_s.ravel()))
         ms = mc[pc]
         mass.append(float((ms * gc[pc]).sum() / max(ms.sum(), 1e-9)))
         per[classes[c]] = dict(tf_auc=tf_aucs[-1], tf_disc_auc=disc_aucs[-1], frame_auc=fr_aucs[-1],
@@ -363,8 +369,8 @@ def evaluate(masks, clips, data, iou_thr: float, classes) -> TFMetrics:
     ious = _iou(masks[pairs[:, 0], pairs[:, 1]].astype(np.float32), data.gt[pairs[:, 0], pairs[:, 1]], iou_thr)
     return TFMetrics(
         clip_map=float(average_precision_score(data.labels, clips, average="macro")),
-        tf_auc=float(np.mean(tf_aucs)), tf_disc_auc=float(np.nanmean(disc_aucs)),
-        frame_auc=float(np.mean(fr_aucs)), iou=float(ious.mean()), iou_thr=iou_thr,
+        tf_auc=float(np.nanmean(tf_aucs)), tf_disc_auc=float(np.nanmean(disc_aucs)),
+        frame_auc=float(np.nanmean(fr_aucs)), iou=float(ious.mean()), iou_thr=iou_thr,
         mass_in_gt=float(np.mean(mass)), per_class=per)
 
 
