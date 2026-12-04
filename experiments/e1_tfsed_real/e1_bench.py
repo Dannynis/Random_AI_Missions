@@ -38,7 +38,7 @@ SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
 N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
     dict(train=10000, val=1000, test=2000, test_gain=2000)
 EPOCHS = 2 if TINY else 30
-WIDTH = 8 if TINY else 32
+WIDTH = int(os.environ.get("E1_WIDTH", 8 if TINY else 32))  # E1_WIDTH=64: capacity check
 BATCH = 32
 LR = 2e-3
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))

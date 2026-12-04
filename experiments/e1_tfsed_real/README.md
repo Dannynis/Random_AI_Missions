@@ -70,6 +70,10 @@ energy control.
   - `gwrp995_gate` vs `gwrp99_gate`
   - the IoU drop of every arm under the ±12 dB gain shift (the gate's weak point)
   - per-class IoU, wideband vs tonal classes.
+- **Capacity check (added 2026-12-04, before any full result).** The same 9 arms × 5 seeds are run at U-Net width 64
+  (`E1_WIDTH=64`, 8× the daily-run width), with everything else unchanged. R1-R3 are scored at each width
+  separately. A finding is stated as robust only if it holds at both widths. If R1/R2 pass at 32 and fail at 64,
+  the gate's value is reported as a capacity effect.
 
 ## Running
 
