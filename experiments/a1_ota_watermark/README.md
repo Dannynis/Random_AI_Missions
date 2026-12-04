@@ -170,3 +170,11 @@ equal PESQ.
   both channels, positive on both seeds.
 - **Guard:** fine-tuned `wf` is not worse than fine-tuned `base` by more than 0.01 at PESQ 4.0.
 - Descriptive: `nolsd` against `base` and `wf`; training bit error, LSD and NMR per arm.
+- Added after `nolsd` drifted to LSD 6.6 dB, before `wf` was scored: `wfl` = the `wf` curve with the LSD bound
+  kept (`--lsd_start 1.0 --train_eq wf_db`), scored on the same P1/P2/guard.
+
+**Result (2026-12-04): P1 FAIL for both `wf` and `wfl`.**
+- `wf` collapses (0.18 / 0.21 at PESQ 4.5), as `nolsd` does.
+- `wfl` reaches 0.79 / 0.80. That is −0.14 against the post-hoc curve (0.93 / 0.94). It is +0.13 to +0.16 against
+  fine-tuned `base` on both seeds, but `base` itself loses 0.12 from extra training.
+- The post-hoc curve stays. See `reports/2026-11-24-a1-ota-watermark`.

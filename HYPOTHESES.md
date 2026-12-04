@@ -18,7 +18,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Link-code follow-up (done 2026-12-04, R1/R2 FAIL):** Random-Ideas PR #67's K=9 rate-1/4 code (+0.03-0.04 on the
   small model) ties the repeated K=7 code on the 5 full-size models (0.997-1.000 on every air channel at PESQ 4.0;
   −0.003 on `ota_noisy` 8 s). The full-size model has no link-layer headroom at that point.
-- **Spectral reallocation in training (running, 2026-12-04):** `run.sh realloc`. Pre-stated P1/P2 in the A1 README.
+- **Spectral reallocation in training (done 2026-12-04, P1 FAIL):**
+  - Training the water-filling curve in does not beat applying it post hoc (0.79 vs 0.93 at PESQ 4.5).
+  - Removing the LSD bound collapses decoding at matched PESQ.
+  - The post-hoc curve is the recommended form. Its audibility at equal PESQ still needs a listening test, which
+    needs the owner.
 - **Next after the simulated run (needs the owner's hardware):** play the 300 test streams of one seed through a real
   loudspeaker and record them with a phone / laptop microphone in two rooms; rerun the same receivers on the recordings.
 

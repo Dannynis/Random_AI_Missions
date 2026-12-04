@@ -141,3 +141,36 @@ was no retraining. Scoring used 300 paired streams per seed, PESQ 4.0, and succe
   whole bad recordings, which a stronger code cannot rescue.
 - The repeated K=7 code stays the A1 default. A fair re-test would need a harder operating point (PESQ 4.5, where
   plain `ours` drops to 0.76 on `ota`). Even then, the whole-recording failure mode limits what the link layer can add.
+
+## Follow-up (2026-12-04): spectral reallocation built into training: P1 FAIL; keep the post-hoc curve
+Setup: the trained models (seeds 0 and 1) were fine-tuned for 10k steps, then evaluated on 300 streams of 8 s each,
+gain-matched to PESQ. The metric is success at ≤ 1 % FA (`crc@1`). The comparators are the untouched models, with
+and without the post-hoc water-filling curve, on the same streams. Protocol and criteria are in the A1 README.
+
+![realloc](realloc_pesq45.png)
+
+| arm (PESQ 4.5) | ota | ota_mit | ota at PESQ 4.0 | end-of-training LSD (dB) |
+|---|---|---|---|---|
+| untouched | 0.758 | 0.820 | n/a | n/a |
+| untouched + post-hoc curve | **0.930** | **0.938** | n/a | n/a |
+| fine-tuned `base` (LSD bound kept) | 0.637 | 0.673 | 1.000 | 0.99 |
+| fine-tuned `nolsd` | 0.190 | 0.207 | 0.893 | 6.6 |
+| fine-tuned `wf` (curve in training, no LSD bound) | 0.182 | 0.205 | 0.880 | 6.6 |
+| fine-tuned `wfl` (curve in training, LSD bound kept) | 0.793 | 0.798 | 1.000 | 0.99 |
+
+- **`wf` as pre-stated: P1 FAIL, P2 FAIL, guard FAIL.** With the LSD bound removed, the encoder spreads the mark
+  until LSD reaches 6.6 dB, and bit error stays low. Once the evaluation gain is matched to PESQ, that loud,
+  spread-out mark has to be scaled down so far that decoding collapses. `nolsd` collapses the same way. Removing
+  the bound was the design error, not the curve.
+- **`wfl` (added after `nolsd` drifted, scored on the same criteria): P1 FAIL, P2 met on 2 seeds, guard met.**
+  - Against post-hoc: −0.14 on both channels (P1 needed +0.02).
+  - Against fine-tuned `base`: +0.16 / +0.13, positive on both seeds.
+  - At PESQ 4.0 it ties `base` (1.000 / 0.998).
+  - Lab rules need ≥ 3 seeds for a claim, so P2 is reported but not claimed.
+- **The control explains most of P2.** Extra training with the LSD bound alone makes the model worse at PESQ 4.5
+  (0.758 → 0.637). Training bit error rises from 0.001 to 0.019 as LSD is pulled from 1.35 to 1.0 dB. `wfl` mostly
+  undoes that loss and ends about where the untouched model started (+0.035 on `ota`, −0.022 on `ota_mit`).
+- **Conclusion.** Letting the decoder co-adapt to the curve does not add anything. The fixed post-hoc curve on the
+  untouched model is the best of these options by a wide margin, so it stays the recommended form. Adding seeds 2-4
+  would not change this decision, so they were not queued. The open question from the precondition check is
+  unchanged: only a listening test can show that the curve is as inaudible as plain at equal PESQ.
