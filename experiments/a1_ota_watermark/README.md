@@ -229,3 +229,16 @@ streams, 8 s recordings. Success as above.
 - **S3 (best of three microphones).** Accepting the highest-scoring of three independent recordings (threshold set
   on the highest of the three unmarked scores, same 1 % false-alarm rule) beats the single microphone by at least
   0.05 on `ota_noisy` at PESQ 4.5.
+
+### Two microphones, one playback (earlier runs; added 2026-12-05)
+Earlier room runs recorded every playback on two microphones at once (the laptop's and a phone's over USB), both clean.
+- Exploratory, computed before anything was pre-stated (`multidev_report.py`, decision level): over 23 runs and 4,300
+  marked clips, success is 0.571 on the laptop microphone and 0.723 on the phone; accepting the higher-scoring of the
+  two decodes gives 0.739, and a perfect picker (either one correct) 0.743. The clips that fail on one microphone
+  fail on the other.
+- **R1, pre-stated before the pooled jobs ran.** `real_ota.py score --also <second recording>` lets the unchanged
+  decoder pool both microphones' soft evidence: the 8 s window is exactly one payload cycle, so the two windows of a
+  clip are placed one after the other and decoded as one 16 s recording. Prediction: on the four 300-clip sets with
+  both microphones (`pcB`, `pcA`, `pcAr`, `pc7`), pooled over all marked conditions, two-microphone pooling beats the
+  better single microphone by at least 0.05. The decision-level numbers above say most failures are shared, so this
+  could fail; it passes only if soft evidence that is too weak on each microphone adds up.

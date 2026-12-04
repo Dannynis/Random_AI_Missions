@@ -220,6 +220,14 @@ def score(a):
     items = man["items"]
     assert man.get("rec_s", 8) == R.REC_S, ("set A1_REC_S to the playlist's listening window", man.get("rec_s", 8))
     starts, q, _ = align(rec, pl, items, L)
+    recs = [(rec, starts)]
+    for extra in a.also:                                  # more microphones' recordings of the same playback
+        _, r2 = wf.read(os.path.join(d, extra))
+        r2 = r2.astype(np.float32) / (32767 if r2.dtype == np.int16 else 1)
+        r2 = r2.mean(1) if r2.ndim > 1 else r2
+        s2, q2, _ = align(r2, pl, items, L)
+        R.say(extra, "alignment corr median", float(np.median(q2)))
+        recs.append((r2, s2))
     res = {"tag": a.tag, "seed": man["seed"], "n_streams": man["n"], "gains": man["gains"],
            "align_corr_median": float(np.median(q)), "align_corr_min": float(q.min()),
            "rec_rms_db": float(20 * np.log10(np.sqrt(np.mean(rec ** 2)) + 1e-12)),
@@ -241,14 +249,20 @@ def score(a):
         return wmx.codec(y, kind, br)[0].cpu()
 
     def windows(method, target, p):
-        y = np.zeros((B, n), np.float32); ok = np.zeros(B, bool)
-        for it, s in zip(items, starts):
-            if it["method"] == method and it["target"] == target and s >= 0:
-                b = it["stream"]; w = rec[s + t0[b]: s + t0[b] + n]
-                if len(w) == n:
-                    y[b] = w; ok[b] = True
-        y = wmx.normalize(torch.from_numpy(y), 0.0)        # blind level normalisation of each window
-        return post_fn(y, p).clamp(-1, 1), ok
+        """One listening window per stream. With --also, the microphones' windows of the same clip follow each other
+        in time: the window is exactly one payload cycle, so the chunk grid and the payload phase continue across the
+        joins and the unchanged decoder pools the microphones' soft evidence as if it had listened longer."""
+        ys, ok = [], np.ones(B, bool)
+        for rec_k, starts_k in recs:
+            y = np.zeros((B, n), np.float32); ok_k = np.zeros(B, bool)
+            for it, s in zip(items, starts_k):
+                if it["method"] == method and it["target"] == target and s >= 0:
+                    b = it["stream"]; w = rec_k[s + t0[b]: s + t0[b] + n]
+                    if len(w) == n:
+                        y[b] = w; ok_k[b] = True
+            ys.append(wmx.normalize(torch.from_numpy(y), 0.0))  # blind level normalisation of each window
+            ok &= ok_k
+        return post_fn(torch.cat(ys, 1), p).clamp(-1, 1), ok
 
     truth = R.truth_for(g0, phi0, t0, np.zeros(B), np.ones(B))
     names = list(dict.fromkeys(g["method"] for g in man["gains"]))
@@ -328,6 +342,8 @@ def main():
                     help="also score the recording after a codec, e.g. mp3_64k opus_12k aac_32k phone")
     ap.add_argument("--skip_plain", action="store_true", help="only the --post conditions")
     ap.add_argument("--recording", default="recording.wav")
+    ap.add_argument("--also", nargs="*", default=[],
+                    help="more recordings of the same playback (other microphones), pooled with --recording")
     ap.add_argument("--adapt", default="", help="TAG[:recording] of another playlist in the same room / mic")
     ap.add_argument("--adapt_mode", default="cal", choices=["cal", "head"])
     ap.add_argument("--adapt_steps", type=int, default=300)
