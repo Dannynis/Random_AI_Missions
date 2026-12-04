@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone lab</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1d1d1b; --mut:#6b6b66; --card:#fff; --line:#ddd; --acc:#2563eb; --rec:#dc2626; --ok:#16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --fg:#eceae4; --mut:#9a978e; --card:#1f1f1d; --line:#34332f; --acc:#60a5fa; --rec:#f87171; --ok:#4ade80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui, sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .mut { color:var(--mut); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:12px 0; }
+  button { width:100%; padding:18px; font-size:18px; border:0; border-radius:10px; background:var(--acc); color:#fff; }
+  .big { font-size:28px; font-weight:600; }
+  .state-recording { color:var(--rec); } .state-playing { color:var(--acc); } .state-idle { color:var(--ok); }
+  .meter { height:14px; background:var(--line); border-radius:7px; overflow:hidden; }
+  .meter > div { height:100%; width:0; background:var(--ok); transition:width .2s; }
+  .row { display:flex; justify-content:space-between; gap:8px; margin:4px 0; }
+</style>
+</head>
+<body>
+<h1>Phone lab</h1>
+<div class="mut">This phone is a loudspeaker and microphone for the room experiment.</div>
+
+<div class="card" id="joinCard">
+  <p>Before joining: plug the phone in, set media volume as instructed, and keep this page open with the screen on.</p>
+  <button id="join">Join</button>
+  <p class="mut" id="joinErr"></p>
+</div>
+
+<div class="card" id="main" hidden>
+  <div class="row"><span>Name</span><b id="name">-</b></div>
+  <div class="row"><span>Role</span><b id="role">-</b></div>
+  <div class="row"><span>Connection</span><b id="conn">-</b></div>
+  <div class="big" id="state">idle</div>
+  <div class="mut" id="detail"></div>
+  <p class="mut" style="margin-bottom:4px">Microphone level</p>
+  <div class="meter"><div id="meter"></div></div>
+  <div class="mut" id="lvl"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws = null, ctx = null, audio = null, recording = false, state = 'idle', blobUrl = null, readySet = null;
+let levelMax = -120, lastSent = 0, battery = null, wakeLock = null, playTimer = null;
+
+function devId() {
+  let id = null;
+  try { id = localStorage.getItem('phoneLabId'); } catch (e) {}
+  if (!id) { id = 'p' + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('phoneLabId', id); } catch (e) {} }
+  return id;
+}
+
+async function model() {
+  try {
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      const v = await navigator.userAgentData.getHighEntropyValues(['model']);
+      if (v.model) return v.model;
+    }
+  } catch (e) {}
+  const m = navigator.userAgent.match(/Android [\d.]+; ([^;)]+)\)/);
+  return m && m[1] !== 'K' ? m[1] : 'phone';
+}
+
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+function setState(s, detail) {
+  state = s; $('state').textContent = s; $('state').className = 'big state-' + s;
+  $('detail').textContent = detail || '';
+  send({ type: 'status', state: s, battery });
+}
+
+const WORKLET = `
+class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Float32Array(4800); this.n = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) {
+      let i = 0;
+      while (i < ch.length) {
+        const k = Math.min(ch.length - i, this.buf.length - this.n);
+        this.buf.set(ch.subarray(i, i + k), this.n); this.n += k; i += k;
+        if (this.n === this.buf.length) { this.port.postMessage(this.buf.slice(0)); this.n = 0; }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('tap', Tap);`;
+
+function onAudio(f) {
+  let s = 0;
+  for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+  const db = 10 * Math.log10(s / f.length + 1e-12);
+  levelMax = Math.max(levelMax, db);
+  if (recording && ws && ws.readyState === 1) {
+    const out = new Int16Array(f.length);
+    for (let i = 0; i < f.length; i++) { const v = Math.max(-1, Math.min(1, f[i])); out[i] = v < 0 ? v * 32768 : v * 32767; }
+    ws.send(out.buffer);
+  }
+  const t = performance.now();
+  if (t - lastSent > 1000) {
+    $('meter').style.width = Math.max(0, Math.min(100, (levelMax + 90) / 90 * 100)) + '%';
+    $('lvl').textContent = levelMax.toFixed(1) + ' dBFS';
+    send({ type: 'status', level: Math.round(levelMax * 10) / 10 });
+    levelMax = -120; lastSent = t;
+  }
+}
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+async function prepare(set, url) {
+  if (readySet === set) { send({ type: 'status', ready_set: set }); return; }
+  setState('downloading', set);
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +r.headers.get('Content-Length') || 0, reader = r.body.getReader(), parts = [];
+    let got = 0, last = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); got += value.length;
+      if (total && performance.now() - last > 1000) {
+        last = performance.now(); const p = Math.round(got / total * 100);
+        $('detail').textContent = set + ' ' + p + ' %'; send({ type: 'status', prog: p });
+      }
+    }
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    blobUrl = URL.createObjectURL(new Blob(parts, { type: 'audio/wav' }));
+    audio.src = blobUrl;
+    await new Promise((ok, bad) => { audio.oncanplaythrough = ok; audio.onerror = () => bad(new Error('cannot decode')); audio.load(); });
+    readySet = set;
+    send({ type: 'status', ready_set: set, prog: 100 });
+    setState('idle', 'ready: ' + set);
+  } catch (e) {
+    send({ type: 'status', state: 'error', error: 'download failed: ' + e.message });
+    setState('idle', 'download failed: ' + e.message);
+  }
+}
+
+async function play(vol) {
+  try {
+    audio.currentTime = 0; audio.volume = vol;
+    audio.onended = () => { clearInterval(playTimer); setState('ended'); };
+    await audio.play();
+    setState('playing', readySet);
+    clearInterval(playTimer);
+    playTimer = setInterval(() => send({ type: 'status', play_pos: Math.round(audio.currentTime) }), 2000);
+  } catch (e) {
+    send({ type: 'status', state: 'error', error: 'playback failed: ' + e.message });
+  }
+}
+
+function beep() {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.2; o.connect(g).connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + 0.4);
+}
+
+let retry = 0;
+async function connect(hello) {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { retry = 0; $('conn').textContent = 'connected'; ws.send(JSON.stringify(hello)); send({ type: 'status', state, battery }); };
+  ws.onclose = () => {
+    $('conn').textContent = 'reconnecting...';
+    setTimeout(() => connect(hello), Math.min(5000, 500 * 2 ** retry++));
+  };
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'welcome') { $('name').textContent = m.name; $('role').textContent = m.role; }
+    else if (m.type === 'prepare') prepare(m.set, m.url);
+    else if (m.type === 'play') play(m.vol ?? 1);
+    else if (m.type === 'rec_start') { recording = true; setState('recording'); }
+    else if (m.type === 'rec_stop') { recording = false; setState('idle'); }
+    else if (m.type === 'stop_all') { recording = false; audio.pause(); clearInterval(playTimer); setState('idle'); }
+    else if (m.type === 'vol') audio.volume = m.vol;
+    else if (m.type === 'beep') beep();
+  };
+}
+
+$('join').onclick = async () => {
+  $('joinErr').textContent = '';
+  try {
+    if (!window.isSecureContext) throw new Error('this page is not a secure context, so the browser will not give the microphone');
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
+    const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'tap'), mute = ctx.createGain();
+    mute.gain.value = 0; node.port.onmessage = (e) => onAudio(e.data);
+    src.connect(node); node.connect(mute).connect(ctx.destination);
+    await ctx.resume();
+    audio = new Audio(); audio.preload = 'auto';
+    audio.src = '/test.wav'; audio.volume = 0;                // unlock playback inside the tap
+    try { await audio.play(); audio.pause(); } catch (e) {}
+    audio.volume = 1;
+    keepAwake();
+    try { const b = await navigator.getBattery(); const upd = () => { battery = Math.round(b.level * 100) + (b.charging ? '+' : ''); }; upd(); b.onlevelchange = upd; b.onchargingchange = upd; } catch (e) {}
+    $('joinCard').hidden = true; $('main').hidden = false;
+    connect({ type: 'hello', id: devId(), model: await model(), sr: ctx.sampleRate });
+  } catch (e) {
+    $('joinErr').textContent = 'Could not start: ' + e.message;
+  }
+};
+</script>
+</body>
+</html>

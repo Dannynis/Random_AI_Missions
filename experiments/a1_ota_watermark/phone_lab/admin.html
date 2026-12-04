@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone lab control</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1d1d1b; --mut:#6b6b66; --card:#fff; --line:#ddd; --acc:#2563eb; --bad:#dc2626; --ok:#16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --fg:#eceae4; --mut:#9a978e; --card:#1f1f1d; --line:#34332f; --acc:#60a5fa; --bad:#f87171; --ok:#4ade80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; max-width:1100px; margin:auto; }
+  h1 { font-size:20px; margin:0 0 12px; } h2 { font-size:15px; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin:12px 0; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--mut); font-weight:500; }
+  input, select, button { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+  button.pri { background:var(--acc); color:#fff; border-color:var(--acc); } button.bad { color:var(--bad); }
+  button:disabled { opacity:.5; }
+  .off { color:var(--mut); } .on { color:var(--ok); }
+  .bar { display:inline-block; width:80px; height:8px; background:var(--line); border-radius:4px; vertical-align:middle; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--ok); }
+  .ctl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #log { font:12px/1.5 ui-monospace, monospace; height:260px; overflow:auto; white-space:pre-wrap; }
+  .mut { color:var(--mut); }
+</style>
+</head>
+<body>
+<h1>Phone lab control</h1>
+<div class="card">
+  <h2>Phones</h2>
+  <table><thead><tr><th>Name</th><th>Model</th><th>Role</th><th>Status</th><th>Mic level</th><th>Rate</th><th>Battery</th><th>Volume</th><th></th></tr></thead>
+  <tbody id="devs"></tbody></table>
+  <p class="mut">Roles: <b>both</b> plays in rotation and records otherwise; <b>mic</b> only records; <b>speaker</b> only plays; <b>off</b> sits out.
+  "Volume" scales the page's playback (the phone's own media volume sets the maximum).</p>
+</div>
+<div class="card">
+  <h2>Run</h2>
+  <div class="ctl">
+    <button id="level">Level check (each speaker plays a 4 s sweep)</button>
+    <span style="width:16px"></span>
+    Set <select id="set"></select>
+    <button id="rotate" class="pri">Rotate: every speaker plays the set in turn</button>
+    <button id="abort" class="bad">Abort</button>
+  </div>
+  <p id="run" class="mut">No run.</p>
+</div>
+<div class="card"><h2>Log</h2><div id="log"></div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, S = { devices: [], run: null, sets: [] }, editing = false;
+const send = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (s) => s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+function render() {
+  if (editing) return;
+  const busy = !!S.run;
+  $('devs').innerHTML = S.devices.map((d) => {
+    const lv = d.level == null ? '' : `<span class="bar"><i style="width:${Math.max(0, Math.min(100, (d.level + 90) / 90 * 100))}%"></i></span> ${d.level.toFixed(0)} dB`;
+    let st = d.online ? d.state : 'offline';
+    if (d.state === 'downloading' && d.prog != null) st += ` ${d.prog}%`;
+    if (d.state === 'playing' && d.play_pos != null) st += ` ${fmt(d.play_pos)}`;
+    if (d.rec_s != null) st += ` (rec ${fmt(d.rec_s)})`;
+    if (d.ready_set) st += ` <span class="mut">[${esc(d.ready_set)} loaded]</span>`;
+    return `<tr class="${d.online ? '' : 'off'}">
+      <td><input data-id="${d.id}" data-k="name" value="${esc(d.name)}" size="12"></td>
+      <td>${esc(d.model)}</td>
+      <td><select data-id="${d.id}" data-k="role">${['both', 'mic', 'speaker', 'off'].map((r) => `<option ${r === d.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+      <td class="${d.online ? 'on' : ''}">${st}</td><td>${lv}</td><td>${d.sr || ''}</td><td>${esc(d.battery)}</td>
+      <td><input type="range" min="0" max="1" step="0.05" value="${d.vol}" data-id="${d.id}" data-k="vol" style="width:80px"> ${Math.round(d.vol * 100)}%</td>
+      <td>${d.online ? `<button data-act="beep" data-id="${d.id}">Beep</button>
+        <button data-act="run" data-id="${d.id}" ${busy ? 'disabled' : ''}>Play set here</button>`
+        : `<button data-act="forget" data-id="${d.id}">Forget</button>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="mut">No phones yet. Open the phone address on each phone and tap Join.</td></tr>';
+  const cur = $('set').value;
+  $('set').innerHTML = S.sets.map((s) => `<option value="${esc(s.name)}">${esc(s.name)} (${fmt(s.duration_s)}, ${s.mb} MB)</option>`).join('');
+  if (cur) $('set').value = cur;
+  $('level').disabled = $('rotate').disabled = busy; $('abort').disabled = !busy;
+  const r = S.run;
+  $('run').textContent = r ? `${r.mode} ${r.set}: ${r.current ? `now ${r.current} (${r.speaker} -> ${r.mics.join(', ') || 'no mics'})` : 'preparing'}; done ${r.done.length} / ${r.queue.length}` : 'No run.';
+}
+
+function log(line) { const el = $('log'); el.textContent += line + '\n'; el.scrollTop = el.scrollHeight; }
+
+function connect() {
+  ws = new WebSocket('wss://' + location.host + '/admin_ws');
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'state') { S = m; render(); }
+    else if (m.type === 'init') { $('log').textContent = ''; m.log.forEach(log); }
+    else if (m.type === 'log') log(m.line);
+  };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+
+$('devs').addEventListener('focusin', (e) => { if (e.target.dataset.k === 'name') editing = true; });
+$('devs').addEventListener('change', (e) => {
+  const t = e.target, id = t.dataset.id, k = t.dataset.k;
+  if (!k) return;
+  editing = false;
+  send({ type: 'set', id, [k]: k === 'vol' ? +t.value : t.value });
+});
+$('devs').addEventListener('focusout', () => { editing = false; setTimeout(render, 0); });
+$('devs').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  const act = t.dataset.act, id = t.dataset.id;
+  if (act === 'run' && !confirm(`Play "${$('set').value}" on this phone while every other phone records?`)) return;
+  send({ type: act, id, set: $('set').value });
+});
+$('level').onclick = () => send({ type: 'level' });
+$('rotate').onclick = () => {
+  const n = S.devices.filter((d) => d.online && (d.role === 'both' || d.role === 'speaker')).length;
+  if (confirm(`Play "${$('set').value}" on ${n} phone(s) in turn (each run is the whole set)?`)) send({ type: 'rotate', set: $('set').value });
+};
+$('abort').onclick = () => send({ type: 'abort' });
+connect();
+</script>
+</body>
+</html>
