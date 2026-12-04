@@ -129,6 +129,7 @@ class Device:
         self.ws, self.sr, self.state, self.level, self.battery = None, 0, "offline", None, None
         self.ready_set, self.prog, self.play_pos, self.vol = None, None, None, 1.0
         self.rec = None                                         # {"f": file, "path", "n", "t0"} while recording
+        self.capture, self.mic_lost = "", 0.0                   # capture path the device reports; seconds it lost
 
     def view(self):
         return {"id": self.id, "name": self.name, "model": self.model, "role": self.role, "online": self.ws is not None,
@@ -186,7 +187,8 @@ class Lab:
     # ------------------------------------------------ recording
     def rec_open(self, d, run_dir):
         path = os.path.join(run_dir, f"raw_{d.name}.pcm")
-        d.rec = {"f": open(path, "wb"), "path": path, "n": 0, "t0": None, "t_last": None, "gaps": 0.0, "sr": d.sr}
+        d.rec = {"f": open(path, "wb"), "path": path, "n": 0, "t0": None, "t_last": None, "gaps": 0.0, "sr": d.sr,
+                 "lost0": d.mic_lost or 0.0}
 
     def rec_audio(self, d, data):
         r = d.rec
@@ -257,35 +259,48 @@ def playlist_url(set_name):
     return "/test.wav" if set_name == "_test" else f"/sets/{set_name}/playlist.wav"
 
 
-async def prepare(speakers, set_name):
-    for d in speakers:
+async def prepare(plays):
+    """plays: [(device, set name)]; every device downloads its own set."""
+    for d, set_name in plays:
         if d.ready_set != set_name:
             await d.send(type="prepare", set=set_name, url=playlist_url(set_name))
     await LAB.push_state()
-    await wait_for(lambda: all(d.ready_set == set_name or d.ws is None for d in speakers), 1800, "playlist download")
-    missing = [d.name for d in speakers if d.ready_set != set_name]
+    await wait_for(lambda: all(d.ready_set == s or d.ws is None for d, s in plays), 1800, "playlist download")
+    missing = [d.name for d, s in plays if d.ready_set != s]
     if missing:
         raise RuntimeError(f"not ready: {missing}")
 
 
-async def run_one(set_name, spk, mics, tag):
-    dur = set_duration(set_name)
+async def run_one(plays, mics, tag, delays=None):
+    """plays: [(device, set name)] started together (delays: seconds added before each one's play command)."""
+    set_name = plays[0][1]
+    spk_names = "+".join(d.name for d, _ in plays)
+    dur = max(set_duration(s) for _, s in plays)
     run_dir = os.path.join(ROOM, "_phone_lab", "tests", tag) if set_name == "_test" else os.path.join(ROOM, f"{set_name}__{tag}")
     os.makedirs(run_dir, exist_ok=True)
     if set_name != "_test":
         shutil.copy(os.path.join(ROOM, set_name, "manifest.json"), run_dir)
-    meta = {"set": set_name, "speaker": spk.name, "speaker_model": spk.model, "mics": {}, "start": now()}
-    LAB.run_info.update({"current": tag, "speaker": spk.name, "mics": [m.name for m in mics], "dur": dur, "t_play": None})
-    LAB.log(f"run {tag}: {spk.name} plays {set_name} ({dur} s), mics {', '.join(m.name for m in mics) or 'none'}")
+        for s in {s for _, s in plays} - {set_name}:
+            shutil.copy(os.path.join(ROOM, s, "manifest.json"), os.path.join(run_dir, f"manifest_{s}.json"))
+    meta = {"set": set_name, "speaker": spk_names, "speaker_model": plays[0][0].model,
+            "speakers": [{"name": d.name, "model": d.model, "set": s, "vol": d.vol,
+                          "delay_s": (delays or {}).get(d.id, 0)} for d, s in plays],
+            "mics": {}, "start": now()}
+    LAB.run_info.update({"current": tag, "speaker": spk_names, "mics": [m.name for m in mics], "dur": dur, "t_play": None})
+    LAB.log(f"run {tag}: {spk_names} plays {'/'.join(dict.fromkeys(s for _, s in plays))} ({dur} s), "
+            f"mics {', '.join(m.name for m in mics) or 'none'}")
     for m in mics:
         LAB.rec_open(m, run_dir); await m.send(type="rec_start")
     try:
         await wait_for(lambda: all(m.rec and m.rec["n"] > m.sr for m in mics if m.ws is not None), 20, "mics starting")
         await asyncio.sleep(2)
-        spk.play_pos = 0; spk.state = "starting"
-        await spk.send(type="play", set=set_name, vol=spk.vol)
+        async def start(d, s):
+            await asyncio.sleep((delays or {}).get(d.id, 0))
+            d.play_pos = 0; d.state = "starting"
+            await d.send(type="play", set=s, vol=d.vol)
+        await asyncio.gather(*(start(d, s) for d, s in plays))
         LAB.run_info["t_play"] = time.time()
-        await wait_for(lambda: spk.state == "ended", dur + 120, "playback end")
+        await wait_for(lambda: all(d.state == "ended" for d, _ in plays), dur + 120, "playback end")
         await asyncio.sleep(3)
     finally:
         for m in mics:
@@ -300,7 +315,8 @@ async def run_one(set_name, spk, mics, tag):
             s16, db = await loop.run_in_executor(None, to_16k, r["path"], r["sr"], os.path.join(run_dir, f"recording_{m.name}.wav"))
             await loop.run_in_executor(None, pcm_to_wav, r["path"], raw_wav, r["sr"])
             meta["mics"][m.name] = {"model": m.model, "sr": r["sr"], "seconds": round(s16, 1), "rms_db": round(db, 1),
-                                    "gaps_s": round(r["gaps"], 1)}
+                                    "gaps_s": round(r["gaps"], 1), "capture": m.capture,
+                                    "mic_lost_s": round((m.mic_lost or 0.0) - r["lost0"], 3)}
             LAB.log(f"  {m.name}: {s16:.0f} s, {db:.1f} dBFS, gaps {r['gaps']:.1f} s")
         meta["end"] = now()
         json.dump(meta, open(os.path.join(run_dir, "run.json"), "w"), indent=1)
@@ -335,25 +351,33 @@ def level_report(run_dir, mics):
     return rep
 
 
-async def orchestrate(mode, set_name, speaker_id=None):
+async def orchestrate(mode, set_name, speaker_id=None, plays=None, delays=None):
     online = lambda d: d.ws is not None
     try:
-        if mode == "single":
-            spks = [LAB.devs[speaker_id]]
+        if mode == "multi":                                     # several speakers at once, each with its own set
+            groups = [[(LAB.devs[p["id"]], p.get("set") or set_name) for p in plays]]
+            delays = {p["id"]: float(p.get("delay_s", 0)) for p in plays}
+        elif mode == "single":
+            groups = [[(LAB.devs[speaker_id], set_name)]]
         else:
-            spks = [d for d in LAB.devs.values() if online(d) and d.role in ("speaker", "both")]
-        if not spks:
+            groups = [[(d, set_name)] for d in LAB.devs.values() if online(d) and d.role in ("speaker", "both")]
+        if not groups or not groups[0]:
             raise RuntimeError("no speaker")
-        LAB.run_info = {"mode": mode, "set": set_name, "queue": [s.name for s in spks], "done": [], "abort": False}
-        await prepare(spks, set_name)
+        if any(not online(d) for g in groups for d, _ in g):
+            raise RuntimeError("a speaker is offline")
+        LAB.run_info = {"mode": mode, "set": set_name, "queue": ["+".join(d.name for d, _ in g) for g in groups],
+                        "done": [], "abort": False}
+        await prepare([x for g in groups for x in g])
         stamp = datetime.datetime.now().strftime("%m%d-%H%M")
-        for spk in spks:
-            mics = [d for d in LAB.devs.values() if online(d) and d is not spk and d.role in ("mic", "both")]
-            tag = f"{stamp}-spk-{spk.name}" if set_name != "_test" else f"{stamp}-{spk.name}"
-            run_dir, meta = await run_one(set_name, spk, mics, tag)
+        for g in groups:
+            playing = {d.id for d, _ in g}
+            mics = [d for d in LAB.devs.values() if online(d) and d.id not in playing and d.role in ("mic", "both")]
+            names = "+".join(d.name for d, _ in g)
+            tag = f"{stamp}-spk-{names}" if set_name != "_test" else f"{stamp}-{names}"
+            run_dir, meta = await run_one(g, mics, tag, delays)
             if set_name == "_test":
                 rep = level_report(run_dir, [m.name for m in mics])
-                LAB.log(f"level check, {spk.name} playing: " + "; ".join(
+                LAB.log(f"level check, {names} playing: " + "; ".join(
                     f"{k} sweep {v['sweep_db']} dBFS, floor {v['floor_db']}, SNR {v['snr_db']} dB{' CLIPPED' if v['clipped'] else ''}"
                     for k, v in rep.items()))
                 meta["levels"] = rep
@@ -425,6 +449,7 @@ async def ws_phone(request):
                 await d.ws.close()
             d.ws, d.sr, d.state = ws, int(m.get("sr", 48000)), "idle"
             d.model = m.get("model") or d.model
+            d.capture = m.get("capture", "")
             if not d.name:
                 d.name = LAB.unique_name(safe(d.model or "phone"), did)
             d.ready_set = None
@@ -439,7 +464,7 @@ async def ws_phone(request):
         elif d is None:
             continue
         elif t == "status":
-            for k in ("state", "level", "battery", "prog", "play_pos"):
+            for k in ("state", "level", "battery", "prog", "play_pos", "mic_lost"):
                 if k in m:
                     setattr(d, k, m[k])
             if m.get("ready_set"):
@@ -479,8 +504,12 @@ async def ws_admin(request):
             await d.send(type="welcome", name=d.name, role=d.role)
         elif t == "forget" and d is not None and d.ws is None:
             del LAB.devs[d.id]; LAB.save()
-        elif t in ("run", "rotate", "level") and (LAB.task is None or LAB.task.done()):
-            if t == "level":
+        elif t in ("run", "rotate", "level", "multi") and (LAB.task is None or LAB.task.done()):
+            if t == "multi":                                    # {"plays": [{"id", "set", "delay_s"}], "set": default set}
+                ps = [p for p in m.get("plays", []) if p.get("id") in LAB.devs]
+                if ps:
+                    LAB.task = asyncio.create_task(orchestrate("multi", m.get("set") or ps[0].get("set"), plays=ps))
+            elif t == "level":
                 LAB.task = asyncio.create_task(orchestrate("rotate" if not m.get("id") else "single", "_test", m.get("id")))
             elif t == "run" and d is not None:
                 LAB.task = asyncio.create_task(orchestrate("single", m["set"], d.id))
@@ -493,6 +522,8 @@ async def ws_admin(request):
             LAB.log("abort requested")
         elif t == "beep" and d is not None:
             await d.send(type="beep")
+        elif t == "reload" and d is not None:                   # phone page reloads itself (picks up a new page version)
+            await d.send(type="reload")
         await LAB.push_state()
     LAB.admins.discard(ws)
     return ws

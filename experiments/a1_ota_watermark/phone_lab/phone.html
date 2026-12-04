@@ -89,23 +89,58 @@ class Tap extends AudioWorkletProcessor {
 }
 registerProcessor('tap', Tap);`;
 
+// Mic samples are batched to 0.1 s and streamed as Int16.
+let batch = null, batchN = 0, micSr = 0, micLost = 0;
 function onAudio(f) {
   let s = 0;
   for (let i = 0; i < f.length; i++) s += f[i] * f[i];
   const db = 10 * Math.log10(s / f.length + 1e-12);
   levelMax = Math.max(levelMax, db);
   if (recording && ws && ws.readyState === 1) {
-    const out = new Int16Array(f.length);
-    for (let i = 0; i < f.length; i++) { const v = Math.max(-1, Math.min(1, f[i])); out[i] = v < 0 ? v * 32768 : v * 32767; }
-    ws.send(out.buffer);
-  }
+    const size = Math.round(micSr / 10);
+    if (!batch || batch.length !== size) { batch = new Int16Array(size); batchN = 0; }
+    for (let i = 0; i < f.length; i++) {
+      const v = Math.max(-1, Math.min(1, f[i]));
+      batch[batchN++] = v < 0 ? v * 32768 : v * 32767;
+      if (batchN === size) { ws.send(batch.slice().buffer); batchN = 0; }
+    }
+  } else batchN = 0;
   const t = performance.now();
   if (t - lastSent > 1000) {
     $('meter').style.width = Math.max(0, Math.min(100, (levelMax + 90) / 90 * 100)) + '%';
-    $('lvl').textContent = levelMax.toFixed(1) + ' dBFS';
-    send({ type: 'status', level: Math.round(levelMax * 10) / 10 });
+    $('lvl').textContent = levelMax.toFixed(1) + ' dBFS' + (micLost ? ', lost ' + micLost.toFixed(2) + ' s' : '');
+    send({ type: 'status', level: Math.round(levelMax * 10) / 10, mic_lost: Math.round(micLost * 1000) / 1000 });
     levelMax = -120; lastSent = t;
   }
+}
+
+// Read the microphone track directly (its own clock). Routing it through an AudioContext re-clocks it to the
+// output device, and on phones that drops whole capture buffers (tens of ms each, several per minute).
+async function startCapture(stream) {
+  const track = stream.getAudioTracks()[0];
+  if (window.MediaStreamTrackProcessor) {
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    let buf = null, next = null;
+    const first = await reader.read();
+    const handle = (d) => {
+      const n = d.numberOfFrames;
+      if (!buf || buf.length !== n) buf = new Float32Array(n);
+      d.copyTo(buf, { planeIndex: 0, format: 'f32-planar' });
+      if (next != null && d.timestamp - next > 2000) micLost += (d.timestamp - next) / 1e6;   // capture gap (timestamps in us)
+      next = d.timestamp + n / d.sampleRate * 1e6;
+      d.close(); onAudio(buf);
+    };
+    if (first.done) throw new Error('microphone track ended');
+    micSr = first.value.sampleRate; handle(first.value);
+    (async () => { for (;;) { const { done, value } = await reader.read(); if (done) break; handle(value); } })();
+    return 'track';
+  }
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
+  const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'tap'), mute = ctx.createGain();
+  mute.gain.value = 0; node.port.onmessage = (e) => onAudio(e.data);
+  src.connect(node); node.connect(mute).connect(ctx.destination);
+  micSr = ctx.sampleRate;
+  return 'worklet';
 }
 
 async function keepAwake() {
@@ -181,6 +216,7 @@ async function connect(hello) {
     else if (m.type === 'stop_all') { recording = false; audio.pause(); clearInterval(playTimer); setState('idle'); }
     else if (m.type === 'vol') audio.volume = m.vol;
     else if (m.type === 'beep') beep();
+    else if (m.type === 'reload') location.reload();
   };
 }
 
@@ -191,10 +227,7 @@ $('join').onclick = async () => {
     try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
-    const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'tap'), mute = ctx.createGain();
-    mute.gain.value = 0; node.port.onmessage = (e) => onAudio(e.data);
-    src.connect(node); node.connect(mute).connect(ctx.destination);
+    const capture = await startCapture(stream);
     await ctx.resume();
     audio = new Audio(); audio.preload = 'auto';
     audio.src = '/test.wav'; audio.volume = 0;                // unlock playback inside the tap
@@ -203,7 +236,7 @@ $('join').onclick = async () => {
     keepAwake();
     try { const b = await navigator.getBattery(); const upd = () => { battery = Math.round(b.level * 100) + (b.charging ? '+' : ''); }; upd(); b.onlevelchange = upd; b.onchargingchange = upd; } catch (e) {}
     $('joinCard').hidden = true; $('main').hidden = false;
-    connect({ type: 'hello', id: devId(), model: await model(), sr: ctx.sampleRate });
+    connect({ type: 'hello', id: devId(), model: await model(), sr: micSr, capture });
   } catch (e) {
     $('joinErr').textContent = 'Could not start: ' + e.message;
   }

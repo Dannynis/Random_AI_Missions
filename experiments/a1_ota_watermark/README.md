@@ -178,3 +178,40 @@ equal PESQ.
 - `wfl` reaches 0.79 / 0.80. That is −0.14 against the post-hoc curve (0.93 / 0.94). It is +0.13 to +0.16 against
   fine-tuned `base` on both seeds, but `base` itself loses 0.12 from extra training.
 - The post-hoc curve stays. See `reports/2026-11-24-a1-ota-watermark`.
+
+## Follow-up (2026-12-05): several phones in one room (`phone_lab/`)
+Three phones (two of one model, one of another) and a laptop sit at different places in one room. A local web page
+(`phone_lab/server.py`) turns each phone into a loudspeaker and a microphone; `phone_lab/pc_client.py` joins the
+laptop's sound card directly. The playlist is the reallocation set (plain mark at PESQ 4.5 and 4.4, `eqwf` at 4.5
+and 4.6, `eqwf2` and `eqneg` at 4.5, unmarked; 50 clips each, 8 s recordings, the same streams as before).
+
+Capture note, found before any scoring: a phone browser that routes the microphone through its audio graph drops
+whole capture buffers (10 to 40 ms each, 0.3 to 0.7 % of the audio), which breaks alignment. The page now reads
+the microphone track directly. Until the phone pages are reloaded, the only clean microphone is the laptop's, so
+every pre-stated test below is scored on the laptop microphone; phone recordings from these runs are a by-product.
+Phone playback is clean (lag against the playlist flat to 3 ms over 88 s on the laptop microphone).
+
+Runs, each the whole playlist: A = phone 1 alone, B = phone 2 alone (same model), C = phones 1 and 2 playing the
+same playlist at once (started together, not synchronised: the offset is whatever the two players' start latency
+gives and is measured from the recording), D = phone 1 plays this playlist while phone 2 plays a different marked
+playlist (different programme, different payloads), E = phone 3 alone, F = all three at once.
+
+Pre-stated before any score (success = correct payload, CRC accepted, list size 1, false-alarm rate 1 %, the same
+rule as the earlier room runs; "pooled" = over the five marked conditions, 250 clips per run):
+- **M1 (reallocation on phone loudspeakers).** Pooled over runs A and B (100 clips per condition): `eqwf` at PESQ 4.5
+  beats the plain mark at PESQ 4.5 by at least 0.05, and `eqneg` does not beat the plain mark. Phone loudspeakers
+  have no bass and a different response from both loudspeakers the curves came from, so a pass supports "a general
+  spectral fix"; a fail says the curve does not carry to small loudspeakers.
+- **M2 (two loudspeakers, same audio).** Prediction: playing the same marked audio from two unsynchronised phones
+  HURTS: pooled success on C is at least 0.05 below the better of A and B. The second copy is an equal-strength echo
+  tens of milliseconds late, unlike the dense reverberation the decoder was trained on. Counts as "no harm" if C is
+  within 0.05 of the better single phone, and as "gain" if it is at least 0.05 above it.
+- **M3 (a second marked programme as interference).** Prediction: on D, pooled success for the scored playlist drops
+  by at least 0.10 against A, and the false-alarm rate on the unmarked clips stays within its 95 % interval of the
+  single-phone runs (the interferer's payloads fail the alignment the scorer assumes, so they should not be
+  accepted). Reported as well: how many accepted decodes are wrong payloads.
+- **M4 (three loudspeakers).** Pooled success on F is not above C.
+
+Not pre-stated (exploratory): combining several microphones' recordings of one playback. This needs clean phone
+capture and a combining rule in the scorer; any result from tonight's lossy phone recordings is reported as
+exploratory only.
