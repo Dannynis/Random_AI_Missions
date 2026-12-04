@@ -215,3 +215,17 @@ rule as the earlier room runs; "pooled" = over the five marked conditions, 250 c
 Not pre-stated (exploratory): combining several microphones' recordings of one playback. This needs clean phone
 capture and a combining rule in the scorer; any result from tonight's lossy phone recordings is reported as
 exploratory only.
+
+### The same questions in simulation (`run.sh multidev`, pre-stated 2026-12-05 before the job ran)
+The play-and-record recipe with a second source (`Channel._test_multi`): `ota2_<ms>` adds a second loudspeaker playing
+the same stream `<ms>` later through its own response, room path and clock at ±3 dB; `otax_<dB>` adds a second
+loudspeaker playing another marked stream at `<dB>`; `ota#k` is another independent draw of the single-loudspeaker
+recipe (another microphone; fully independent channels, so an upper bound on what real microphones in one room
+give). Noise is set against the first loudspeaker alone. Plain mark and `eqwf`, PESQ 4.5 and 4.0, seeds 0 and 1, 300
+streams, 8 s recordings. Success as above.
+- **S1 (two loudspeakers).** At PESQ 4.5, `ota2_30`, `ota2_100` and `ota2_300` are each at least 0.05 below `ota`
+  (plain mark, mean of the two seeds), and `ota2_0` and `ota2_3` are not (within 0.05 or above).
+- **S2 (interfering programme).** `otax_0` is at least 0.20 below `ota`; `otax_-12` is within 0.05 of it.
+- **S3 (best of three microphones).** Accepting the highest-scoring of three independent recordings (threshold set
+  on the highest of the three unmarked scores, same 1 % false-alarm rule) beats the single microphone by at least
+  0.05 on `ota_noisy` at PESQ 4.5.

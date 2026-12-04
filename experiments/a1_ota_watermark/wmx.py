@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -367,6 +368,10 @@ class Channel:
         """Fixed test recipe on long streams. Returns (y, offset_samples (B,), speed (B,))."""
         B, n = x.shape
         dev = x.device
+        if "#" in name:                                      # "ota#2": the same recipe with another draw (another microphone)
+            name, k = name.split("#"); seed = seed + 7919 * int(k)
+        if _MULTI.fullmatch(name):
+            return self._test_multi(x, name, seed)
         g = torch.Generator(device=dev).manual_seed(10_000 + seed)
         r = lambda: torch.rand(B, generator=g, device=dev)
         off = torch.randint(0, MAX_OFFSET + 1, (B,), generator=g, device=dev).float()
@@ -408,6 +413,50 @@ class Channel:
         elif name == "aac_32k":
             y, extra = codec(y, "aac", "32k")
         return y, off + extra, speed
+
+
+    def _test_multi(self, x, name, seed):
+        """Two loudspeakers in one room, one microphone (the play-and-record recipe with a second source).
+
+        "ota2_<ms>" / "ota_noisy2_<ms>": the second loudspeaker plays the SAME stream, <ms> later, through its own
+        loudspeaker response, its own room path and its own clock, at a relative level of +-3 dB.
+        "otax_<dB>" / "ota_noisyx_<dB>": the second loudspeaker plays ANOTHER stream of the batch (the next row: another
+        programme, and another payload when the batch is marked) at <dB> relative to the first.
+        Background noise is set against the first loudspeaker alone, so a second loudspeaker adds signal power as it
+        does in a room. The returned offset and speed are the first loudspeaker's."""
+        B, n = x.shape
+        dev = x.device
+        base, kind, val = _MULTI.fullmatch(name).groups()
+        g = torch.Generator(device=dev).manual_seed(20_000 + seed)
+        r = lambda: torch.rand(B, generator=g, device=dev)
+        off = torch.randint(0, MAX_OFFSET + 1, (B,), generator=g, device=dev).float()
+
+        def path(src, offset):
+            speed = 1 + (200e-6 * r() - 100e-6)
+            y = warp(src, speed, offset)
+            y = freq_gain(y, band_response(100 + 250 * r(), 5000 + 3000 * r(), 5 * (2 * torch.rand(B, 4, generator=g, device=dev) - 1), n))
+            y = soft_clip(y, 1.0 + 1.5 * r())
+            return fft_conv(y, self.rir[torch.randint(0, len(self.rir), (B,), generator=g, device=dev)]), speed
+
+        y1, speed = path(x, off)
+        if kind == "2":
+            y2, _ = path(x, off + float(val) * SR / 1000)
+            rel = 6 * r()[:, None] - 3
+        else:
+            y2, _ = path(x.roll(1, 0), torch.randint(0, MAX_OFFSET + 1, (B,), generator=g, device=dev).float())
+            rel = torch.full((B, 1), float(val), device=dev)
+        p1 = y1.pow(2).mean(-1, keepdim=True); p2 = y2.pow(2).mean(-1, keepdim=True) + 1e-12
+        mic = band_response(60 + 140 * r(), 6000 + 2000 * r(), 2 * (2 * torch.rand(B, 3, generator=g, device=dev) - 1), n)
+        y1 = freq_gain(y1, mic)
+        y = y1 + freq_gain(y2 * torch.sqrt(p1 / p2 * 10 ** (rel / 10)), mic)
+        snr = (0 + 5 * r()[:, None]) if base == "ota_noisy" else (15 + 10 * r()[:, None])
+        y = y + (add_noise(y1, self._noise(B, n, g), snr) - y1)          # noise levels against loudspeaker 1 alone
+        y = y + (add_noise(y1, pink((B, n), g, dev), torch.full((B, 1), 35.0, device=dev)) - y1)
+        y = y * 10 ** ((6 * r()[:, None] - 3) / 20)
+        return y.clamp(-1, 1), off, speed
+
+
+_MULTI = re.compile(r"(ota|ota_noisy)(2|x)_(-?\d+)")
 
 
 # ---------------------------------------------------------------- models

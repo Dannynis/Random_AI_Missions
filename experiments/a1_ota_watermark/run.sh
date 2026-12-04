@@ -171,6 +171,12 @@ if [ "$MODE" = stress ]; then             # evaluation only, unseen channels; mo
   python run_a1.py summary
   exit 0
 fi
+if [ "$MODE" = multidev ]; then           # several devices, simulated: more microphones (ota#k), two loudspeakers (ota2_<ms>), an interfering programme (otax_<dB>)
+  for s in ${SEEDS:-0 1}; do
+    python run_a1.py eval --seed "$s" --tag _multidev --no_native --pesq_targets ${PESQ_TARGETS:-4.5 4.0} ${MD_ARGS:-}       --methods ${METHODS:-ours ours_eqwf} --conditions ${CONDS:-ota ota#1 ota#2 ota_noisy ota_noisy#1 ota_noisy#2       ota2_0 ota2_3 ota2_10 ota2_30 ota2_100 ota2_300 ota_noisy2_30 ota_noisy2_100 otax_0 otax_-6 otax_-12}
+  done
+  exit 0
+fi
 if [ "$MODE" = real_make ] || [ "$MODE" = real_score ]; then   # real loudspeaker/microphone check (real_ota.py)
   python real_ota.py "${MODE#real_}" --tag "${REAL_TAG:-pilot}" --n "${REAL_N:-6}" --seed "${REAL_SEED:-0}" --stream_seed "${REAL_STREAM_SEED:-30000}" ${REAL_ARGS:-}
   exit 0
