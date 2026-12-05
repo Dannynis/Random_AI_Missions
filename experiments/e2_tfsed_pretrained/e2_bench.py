@@ -1,0 +1,340 @@
+"""E2 bench: the E1 weak-label T-F segmentation heads on top of a pretrained audio transformer.
+
+usage:
+  python e2_bench.py build                 # E1 scenes + backbone filterbank features -> $RUN_DIR/ckpt
+  python e2_bench.py worker <w> <nw>       # trains/evaluates (arm, seed) jobs w, w+nw, ... (skips finished)
+  python e2_bench.py collect               # $RUN_DIR/out/summary.json
+
+env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbone fixed) | scratch (same
+     architecture, random init); E2_TINY=1 for a smoke-scale run; E2_AST = backbone checkpoint name.
+
+Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
+scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
+backbone's own 128-bin filterbank can be computed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+E1 = Path(__file__).resolve().parent.parent / "e1_tfsed_real"
+sys.path.insert(0, str(E1))
+sys.path.insert(0, str(E1 / "legacy"))
+import tfsed_pooling as tp  # noqa: E402
+import e1_scenes as sc       # noqa: E402
+
+tp.ARMS["gwrp995"] = dict(pool="gwrp", decay=0.995)
+tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
+
+TINY = bool(os.environ.get("E2_TINY"))
+MODE = os.environ.get("E2_MODE", "ft")
+assert MODE in ("ft", "frozen", "scratch")
+AST = os.environ.get("E2_AST", "MIT/ast-finetuned-audioset-10-10-0.4593")
+ARMS = ["gwrp995_gate", "gwrp995", "gwrp99_gate", "gwrp99", "strong"]
+GATED = ("gwrp995_gate", "gwrp99_gate")
+SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
+N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
+    dict(train=10000, val=1000, test=2000, test_gain=2000)
+EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30}[MODE]
+BATCH = 32
+LR_HEAD = 1e-3
+LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4}[MODE]
+FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
+E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
+RUN = Path(os.environ.get("RUN_DIR", "run_local"))
+CK, OUT = RUN / "ckpt", RUN / "out"
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def split_path(s):
+    return CK / f"scenes_{s}.npz"
+
+
+def fb_path(s):
+    return CK / f"fbank_{s}.npy"
+
+
+def fbank(wave: np.ndarray) -> np.ndarray:
+    """The backbone's front end (Kaldi-style 128-bin log filterbank, 10 ms hop), per scene. -> (N, frames, 128)"""
+    import torchaudio.compliance.kaldi as kaldi
+    out = []
+    for x in wave:
+        w = torch.from_numpy(x)[None]
+        w = w - w.mean()
+        out.append(kaldi.fbank(w, htk_compat=True, sample_frequency=16000, use_energy=False, window_type="hanning",
+                               num_mel_bins=128, dither=0.0, frame_shift=10).numpy())
+    return np.stack(out).astype(np.float16)
+
+
+def build():
+    CK.mkdir(parents=True, exist_ok=True)
+    for s, n in N.items():
+        if split_path(s).exists() and fb_path(s).exists():
+            continue
+        t0 = time.time()
+        d, wave = sc.build_split(s, n, with_wave=True)
+        fb = fbank(wave)
+        tmp = CK / f"fbank_{s}.tmp.npy"
+        np.save(tmp, fb)
+        tmp.rename(fb_path(s))
+        tmp = CK / f"scenes_{s}.tmp.npz"
+        sc.save(d, tmp)
+        tmp.rename(split_path(s))
+        print(f"built {s}: {n} scenes, fbank {fb.shape}, gt frac {d.gt.mean():.4f} ({time.time() - t0:.0f}s)",
+              flush=True)
+
+
+class ASTSeg(nn.Module):
+    """Audio-transformer encoder on its own filterbank + a light decoder at the E1 mask resolution.
+
+    The patch-token grid (12 frequency x ~39 time patches) is projected, upsampled to the 250 x 64 log-mel
+    grid of the scenes, concatenated with a conv stem of that log-mel, and mapped to per-class mask logits.
+    """
+
+    def __init__(self, n_classes: int, mode: str):
+        super().__init__()
+        from transformers import ASTConfig, ASTModel
+        if mode == "scratch":
+            self.ast = ASTModel(ASTConfig.from_pretrained(AST))
+        else:
+            self.ast = ASTModel.from_pretrained(AST)
+        self.frozen = mode == "frozen"
+        if self.frozen:
+            self.ast.requires_grad_(False)
+        h = self.ast.config.hidden_size
+        self.proj = nn.Conv2d(h, 128, 1)
+        self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())
+        self.dec = nn.Sequential(nn.Conv2d(160, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, n_classes, 1))
+
+    def tokens(self, fb):
+        e = self.ast.embeddings
+        x = e.patch_embeddings(fb)                                  # (B, 12 * Tp, H), frequency-major
+        nf = (self.ast.config.num_mel_bins - self.ast.config.patch_size) // self.ast.config.frequency_stride + 1
+        tp_ = x.shape[1] // nf
+        pos = e.position_embeddings
+        grid = pos[:, 2:].reshape(1, nf, -1, pos.shape[-1])[:, :, :tp_].reshape(1, nf * tp_, -1)
+        b = x.shape[0]
+        x = torch.cat([e.cls_token.expand(b, -1, -1) + pos[:, :1],
+                       e.distillation_token.expand(b, -1, -1) + pos[:, 1:2], x + grid], 1)
+        x = self.ast.layernorm(self.ast.encoder(x)[0])
+        return x[:, 2:].reshape(b, nf, tp_, -1).permute(0, 3, 2, 1)   # (B, H, time, freq)
+
+    def forward(self, x, fb):
+        amp = torch.autocast("cuda", dtype=torch.float16, enabled=DEV == "cuda")
+        if self.frozen:
+            self.ast.eval()
+            with torch.no_grad(), amp:
+                g = self.tokens(fb)
+        else:
+            with amp:
+                g = self.tokens(fb)
+        g = F.interpolate(self.proj(g.float()), size=x.shape[-2:], mode="bilinear", align_corners=False)
+        return self.dec(torch.cat([g, self.stem(x)], 1))
+
+
+class E2SED(tp.WeakSED):
+    """tp.WeakSED with the U-Net replaced by ASTSeg. Gate, pooling and loss are inherited unchanged."""
+
+    def __init__(self, arm, n_classes, gate_db, mode):
+        nn.Module.__init__(self)
+        self.arm, self.spec = arm, tp.ARMS[arm]
+        assert self.spec["pool"] in ("gwrp", "strong")
+        self.net = ASTSeg(n_classes, mode)
+        self.gate_db = gate_db
+
+    def forward(self, x, fb):
+        logits = self.net(x, fb)
+        m = torch.sigmoid(logits)
+        if self.spec.get("gate") == "absdb":
+            m = m * tp.abs_db_gate(x[:, 0], *self.gate_db)[:, None]
+        clip = tp.gwrp(m, self.spec["decay"]) if self.spec["pool"] == "gwrp" else m.flatten(2).amax(-1)
+        return dict(masks=m, clip=clip.clamp(1e-6, 1 - 1e-6), logits=logits)
+
+
+def fb_norm(fb, fmu):
+    return (fb.float() - fmu) / (2 * FB_STD)
+
+
+def train(arm, seed, tr, fbt, norm):
+    mu, sd, gate_db, fmu = norm
+    ck = CK / f"model_{MODE}_{arm}_s{seed}.pt"
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    model = E2SED(arm, tr.labels.shape[1], gate_db, MODE).to(DEV)
+    head = [p for n_, p in model.named_parameters() if not n_.startswith("net.ast.")]
+    groups = [dict(params=head, lr=LR_HEAD)]
+    if MODE != "frozen":
+        groups.append(dict(params=list(model.net.ast.parameters()), lr=LR_BACKBONE))
+    opt = torch.optim.AdamW(groups, weight_decay=1e-4)
+    n = len(tr.labels)
+    spe = n // BATCH
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[g["lr"] for g in groups], total_steps=EPOCHS * spe,
+                                                pct_start=0.1)
+    scaler = torch.amp.GradScaler(enabled=DEV == "cuda" and MODE != "frozen")
+    start = 0
+    if ck.exists():
+        st = torch.load(ck, map_location=DEV, weights_only=False)
+        model.load_state_dict(st["model"], strict=MODE != "frozen"); opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"])
+        scaler.load_state_dict(st["scaler"])
+        start = st["epoch"]
+    X = tp.normalise(tr.logmel, mu, sd)
+    Y = torch.from_numpy(tr.labels)
+    G = torch.from_numpy(tr.gt) if arm == "strong" else None
+    model.train()
+    t0 = time.time()
+    for ep in range(start, EPOCHS):
+        perm = torch.randperm(n, generator=torch.Generator().manual_seed(seed * 1000 + ep))
+        tot = 0.0
+        for i in range(spe):
+            idx = perm[i * BATCH:(i + 1) * BATCH]
+            out = model(X[idx].to(DEV, non_blocking=True), fb_norm(fbt[idx].to(DEV), fmu))
+            loss = model.loss(out, Y[idx].to(DEV), G[idx].to(DEV) if G is not None else None)
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
+            nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            tot += loss.item()
+        sd_ = {k: v for k, v in model.state_dict().items() if not (MODE == "frozen" and k.startswith("net.ast."))}
+        tmp = ck.with_suffix(".tmp")
+        torch.save(dict(model=sd_, opt=opt.state_dict(), sched=sched.state_dict(), scaler=scaler.state_dict(),
+                        epoch=ep + 1), tmp)
+        tmp.replace(ck)
+        if ep == EPOCHS - 1 or ep % 3 == 0:
+            print(f"  {MODE} {arm} s{seed} ep{ep + 1} loss {tot / spe:.4f} ({time.time() - t0:.0f}s)", flush=True)
+    model.eval()
+    return model, ck
+
+
+@torch.no_grad()
+def predict(model, d, fb, norm, batch=64):
+    mu, sd, _, fmu = norm
+    X = tp.normalise(d.logmel, mu, sd)
+    m, c = [], []
+    for i in range(0, len(X), batch):
+        o = model(X[i:i + batch].to(DEV), fb_norm(fb[i:i + batch].to(DEV), fmu))
+        m.append(o["masks"].float().cpu().numpy().astype(np.float16))
+        c.append(o["clip"].float().cpu().numpy())
+    return np.concatenate(m), np.concatenate(c)
+
+
+def run_job(arm, seed, data, fbs, norm):
+    res = CK / f"res_{MODE}_{arm}_s{seed}.json"
+    if res.exists():
+        return
+    va = data["val"]
+    t0 = time.time()
+    model, ck = train(arm, seed, data["train"], fbs["train"], norm)
+    mv, cv = predict(model, va, fbs["val"], norm)
+    thr = tp.choose_iou_threshold(mv, va)
+    r = dict(mode=MODE, arm=arm, seed=seed, iou_thr=thr, train_s=time.time() - t0)
+    for s in ("test", "test_gain"):
+        mt, ct = predict(model, data[s], fbs[s], norm)
+        r[s] = asdict(tp.evaluate(mt, ct, data[s], thr, sc.TARGETS))
+        if arm in GATED:   # class-blind energy control, sharing this arm's clip detector
+            thr_e = tp.choose_iou_threshold(tp.energy_baseline(va, cv), va)
+            r[f"energy_{s}"] = asdict(tp.evaluate(tp.energy_baseline(data[s], ct), ct, data[s], thr_e, sc.TARGETS))
+    tmp = res.with_suffix(".tmp")
+    tmp.write_text(json.dumps(r, default=float))
+    tmp.rename(res)
+    ck.unlink(missing_ok=True)
+    print(f"done {MODE} {arm} s{seed}: test IoU {r['test']['iou']:.3f} mAP {r['test']['clip_map']:.3f} "
+          f"disc {r['test']['tf_disc_auc']:.3f} ({time.time() - t0:.0f}s)", flush=True)
+
+
+def jobs():
+    return [(a, s) for s in SEEDS for a in ARMS]
+
+
+def worker(w, nw):
+    todo = [j for i, j in enumerate(jobs()) if i % nw == w
+            and not (CK / f"res_{MODE}_{j[0]}_s{j[1]}.json").exists()]
+    if not todo:
+        return
+    need_gt = any(a == "strong" for a, _ in todo)
+    data = {s: sc.load(split_path(s), gt=(s != "train" or need_gt)) for s in N}
+    fbs = {s: torch.from_numpy(np.load(fb_path(s))) for s in N}
+    tr = data["train"]
+    mu, sd = float(tr.logmel.mean()), float(tr.logmel.std())
+    gate_db = ((np.percentile(tr.logmel, 50) - mu) / sd, (np.percentile(tr.logmel, 99) - mu) / sd)
+    fmu = float(fbs["train"][:2000].float().mean())   # a fixed gain that centres the backbone input
+    for arm, seed in todo:
+        run_job(arm, seed, data, fbs, (mu, sd, gate_db, fmu))
+
+
+def _paired(rs, a, b, key="iou", s="test"):
+    d = [rs[(a, k)][s][key] - rs[(b, k)][s][key] for k in SEEDS if (a, k) in rs and (b, k) in rs]
+    return dict(mean=float(np.mean(d)) if d else None, wins=int(sum(x > 0 for x in d)), n=len(d),
+                per_seed=[float(x) for x in d])
+
+
+def collect():
+    OUT.mkdir(parents=True, exist_ok=True)
+    rs = {}
+    for f in CK.glob(f"res_{MODE}_*.json"):
+        r = json.loads(f.read_text())
+        rs[(r["arm"], r["seed"])] = r
+        if "energy_test" in r:
+            rs[(f"energy@{r['arm']}", r["seed"])] = dict(test=r["energy_test"], test_gain=r["energy_test_gain"])
+    arms = ARMS + [f"energy@{a}" for a in GATED]
+    table = {}
+    for a in arms:
+        for s in ("test", "test_gain"):
+            v = [rs[(a, k)][s] for k in SEEDS if (a, k) in rs]
+            if v:
+                table[f"{a}|{s}"] = {m: [float(np.mean([x[m] for x in v])), float(np.std([x[m] for x in v])), len(v)]
+                                     for m in ("iou", "tf_disc_auc", "clip_map", "frame_auc", "mass_in_gt")}
+    need = 4 if not TINY else 1
+    e = _paired(rs, "gwrp995_gate", "energy@gwrp995_gate")
+    gap = _paired(rs, "strong", "gwrp995_gate")
+    crit = dict(
+        Q1_beats_energy=dict(pass_=bool(e["mean"] is not None and e["mean"] >= 0.03 and e["wins"] >= need), iou=e),
+        Q2_gap_halved=dict(pass_=bool(gap["mean"] is not None and gap["mean"] <= E1_GAP_W64 / 2), iou=gap,
+                           bar=E1_GAP_W64 / 2),
+        D_gate=dict(iou=_paired(rs, "gwrp995_gate", "gwrp995"),
+                    disc_auc=_paired(rs, "gwrp995_gate", "gwrp995", "tf_disc_auc")),
+        D_gate99=dict(iou=_paired(rs, "gwrp99_gate", "gwrp99")),
+        D_energy99=_paired(rs, "gwrp99_gate", "energy@gwrp99_gate"),
+        D_decay995=_paired(rs, "gwrp995_gate", "gwrp99_gate"),
+        D_gain_shift={a: _paired({(a, k): dict(x=rs[(a, k)]["test_gain"]) for k in SEEDS if (a, k) in rs} |
+                                 {("ref", k): dict(x=rs[(a, k)]["test"]) for k in SEEDS if (a, k) in rs},
+                                 a, "ref", s="x") for a in arms},
+    )
+    per_class = {}
+    for a in ("gwrp995_gate", "strong", "energy@gwrp995_gate"):
+        v = [rs[(a, k)]["test"]["per_class"] for k in SEEDS if (a, k) in rs]
+        if v:
+            per_class[a] = {c: float(np.mean([x[c]["iou"] for x in v])) for c in v[0]}
+    per_seed = {f"{a}|{k}": {m: rs[(a, k)]["test"][m] for m in ("iou", "clip_map", "tf_disc_auc")}
+                for a in arms for k in SEEDS if (a, k) in rs}
+    summ = dict(mode=MODE, backbone=AST, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+                table=table, per_class_iou=per_class, per_seed=per_seed)
+    (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
+    print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],
+                          iou={k.split("|")[0]: round(v["iou"][0], 3) for k, v in table.items() if k.endswith("|test")},
+                          clip_map={k.split("|")[0]: round(v["clip_map"][0], 3) for k, v in table.items()
+                                    if k.endswith("|test")}), indent=1))
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    if cmd == "build":
+        build()
+    elif cmd == "worker":
+        worker(int(sys.argv[2]), int(sys.argv[3]))
+    elif cmd == "collect":
+        collect()

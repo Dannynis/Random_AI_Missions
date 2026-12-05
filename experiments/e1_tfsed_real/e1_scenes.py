@@ -145,7 +145,7 @@ def _event(rng, x, cfg):
     return x / (np.sqrt(np.mean(x ** 2)) + 1e-12)
 
 
-def make_scene(rng, pool: Pool, cfg: SceneConfig, fe: MelFrontend):
+def make_scene(rng, pool: Pool, cfg: SceneConfig, fe: MelFrontend, with_wave: bool = False):
     n = cfg.n_samples
     b = pool.backgrounds[rng.integers(len(pool.backgrounds))]
     o = rng.integers(0, max(1, len(b) - n))
@@ -181,7 +181,8 @@ def make_scene(rng, pool: Pool, cfg: SceneConfig, fe: MelFrontend):
     labels = np.zeros(len(TARGETS), dtype=np.float32)
     for c in names:
         labels[TARGETS.index(c)] = 1.0
-    return (10 * np.log10(fe.mel_power(mix) + 1e-10)).astype(np.float32), labels, gt, active
+    out = (10 * np.log10(fe.mel_power(mix) + 1e-10)).astype(np.float32), labels, gt, active
+    return out + (mix.astype(np.float32),) if with_wave else out
 
 
 @dataclass
@@ -192,15 +193,17 @@ class SceneData:
     active: np.ndarray   # (N,T,F) bool
 
 
-def build_split(split: str, n: int, cfg: SceneConfig | None = None) -> SceneData:
+def build_split(split: str, n: int, cfg: SceneConfig | None = None, with_wave: bool = False):
+    """Scenes of one split. with_wave=True also returns the mixture waveforms (same scenes, same RNG draws)."""
     cfg = cfg or SceneConfig()
     if split == "test_gain":
         cfg = SceneConfig(**{**cfg.__dict__, "gain_db": 12.0})
     pool = Pool(SPLIT_FOLDS[split], cfg)
     fe = MelFrontend(cfg)
     rng = np.random.default_rng(SPLIT_SEED[split])
-    out = [make_scene(rng, pool, cfg, fe) for _ in range(n)]
-    return SceneData(*(np.stack([o[i] for o in out]) for i in range(4)))
+    out = [make_scene(rng, pool, cfg, fe, with_wave) for _ in range(n)]
+    d = SceneData(*(np.stack([o[i] for o in out]) for i in range(4)))
+    return (d, np.stack([o[4] for o in out])) if with_wave else d
 
 
 def save(d: SceneData, path: Path):
