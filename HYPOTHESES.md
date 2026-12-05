@@ -189,7 +189,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
   help only weak-prior students (the MLP) at low IPC. Closed.
 
-### E1. Weak-label T-F sound-event segmentation on real recordings  (`running` since 2026-12-04: full run at width 32 plus a width-64 capacity check, `experiments/e1_tfsed_real`)
+### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
   from 0.257 to 0.517, and the ungated head was no better than a class-blind energy control. GWRP 0.9 was a hidden
   regression. The strong-label gap (0.643) survived competitive masks and self-training.
@@ -199,6 +199,24 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior-work check (2026-12-03):** GWRP T-F segmentation is Kong et al. TASLP 2019 (arXiv 1804.04715), evaluated
   on remixed DCASE 2018, F1 0.218, with no gate and no class-blind control. Weakly-labelled separation is covered by
   arXiv 1911.02182 (a different objective). No test of a level gate on real-event mixtures was found.
+- **Result (2026-12-05, 9 arms × 5 seeds at widths 32 and 64):** R1 FAIL — the gate gains +0.025 IoU (10/10 runs),
+  half the bar and a tenth of the synthetic gain, and costs 0.03 discriminative AUC. R2 FAIL — the class-blind energy
+  mask scores 0.157 against 0.118 for the best weak head (0/5 seeds at both widths). R3 borderline (+0.048 / +0.052
+  against a +0.05 bar). Strong labels reach 0.328. The weak models barely learn the classes (clip mAP 0.52-0.59, 24
+  source recordings per class), so the test says more about the tagger than about pooling.
+
+### E2. Weak-label T-F segmentation on a pretrained audio transformer  (`running` since 2026-12-05, `experiments/e2_tfsed_pretrained`)
+- **Origin:** E1. Its failure has two possible causes: weak T-F supervision does not localise real events, or the
+  from-scratch tagger was too weak to know the classes.
+- **Strong test:** the E1 scenes, heads and metrics on AST base (AudioSet checkpoint) with a light decoder at the
+  mask resolution. Three backbone modes: fine-tuned, frozen, and the same architecture from random init. 5 arms × 5
+  seeds each, with the class-blind energy control.
+- **Pre-stated (README):** Q1 the best weak arm beats its energy control by ≥ +0.03 IoU; Q2 the strong-label gap
+  halves (≤ 0.105); Q3 fine-tuned beats random init by ≥ +0.03. Q3 pass with Q1 fail would be the stronger negative:
+  weak T-F supervision fails even when the tagger is good.
+- **Prior-work check (2026-12-05):** pretrained audio transformers are scored on frame-level detection with strong
+  labels (arXiv 2409.09546); weak-label separation uses pretrained taggers for anchors (arXiv 2002.02065). No study
+  was found that scores weak-label T-F masks from a pretrained transformer against exact ground truth or an energy mask.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.

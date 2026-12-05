@@ -2,6 +2,61 @@
 
 Newest entry first.
 
+## 2026-12-05 (evening): E1 closed (R1 FAIL, R2 FAIL, R3 not robust), E2 launched in three backbone modes
+
+Start state: no lab jobs were running or queued. Both E1 runs (U-Net width 32 and width 64) had finished. The A1
+several-devices work from last night was already reported (entry below). Others' jobs were left alone.
+
+### Verdicts settled this session
+- **E1 weak-label T-F segmentation on real recordings: R1 FAIL, R2 FAIL, R3 not robust.** Report
+  `reports/2026-12-05-e1-tfsed-real` with two figures. 9 arms × 5 seeds at each width.
+  - R1: the level gate gains +0.025 / +0.024 IoU (5/5 seeds at both widths) against a +0.05 bar, and lowers the
+    discriminative AUC by 0.03. On synthetic scenes the gain was +0.26.
+  - R2: the class-blind energy mask scores 0.155 / 0.157. The gated head scores 0.099 / 0.102 and the best weak head
+    (GWRP 0.995 + gate) 0.113 / 0.118. The control wins on every seed.
+  - R3: decay 0.99 beats 0.9 by +0.048 (width 32, fail) and +0.052 (width 64, pass). Not robust by the stated rule.
+  - Strong labels reach 0.329 / 0.328. Width changes nothing.
+  - The weak models barely learn the classes: clip mAP 0.52-0.59, discriminative T-F AUC near chance. The training
+    folds have 24 source recordings per class. So E1 cannot tell "weak T-F supervision does not localise" from "the
+    tagger was too weak".
+  - The gate is not fragile to level: a ±12 dB gain shift costs under 0.01 IoU.
+
+### Launched this session
+- **E2 (`experiments/e2_tfsed_pretrained`), new.** The E1 scenes, heads, losses and metrics on AST base (AudioSet
+  checkpoint) with a light decoder at the mask resolution. It separates E1's two explanations.
+  - Three runs: fine-tuned and random-init (one strong GPU each), frozen backbone (small tier). 5 arms × 5 seeds
+    each, with a class-blind energy control per gated arm.
+  - Pre-stated in the README: Q1 `gwrp995_gate` beats its energy control by ≥ +0.03 IoU on ≥ 4/5 seeds; Q2 the gap
+    to strong labels is ≤ 0.105 (half of E1's); Q3 fine-tuned beats random init by ≥ +0.03 on ≥ 4/5 seeds.
+  - The E1 scene builder got an optional waveform output (same scenes, same random draws), needed for the
+    backbone's own filterbank.
+  - Tiny runs passed in all three modes. Two fine-tuning processes do not fit on one 11 GB card, so the small
+    tier runs one process.
+  - Prior work: nothing found that scores weak-label T-F masks from a pretrained audio transformer against exact
+    ground truth or an energy mask (details in the README).
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-05-moe-label-em` (PR #70):** a CPU-scale MoE routing study. Class-balanced label EM fails;
+  prototype-merged atoms gain +2.5 pt, mostly from the label-free over-clustering. B3 was dropped as covered
+  (DEMix, c-BTM, online k-means routing), and this run adds no angle that needs large compute.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E2 fine-tuned, E2 random-init; both were waiting for a GPU at
+  the end of the session); small = 1 (E2 frozen).
+- **Check next:**
+  1. The three E2 `out/summary.json`. Q1 and Q2 come from the fine-tuned run. Q3 pairs `gwrp995_gate` by seed
+     between the fine-tuned and random-init summaries (`per_seed`). Write `reports/<date>-e2-tfsed-pretrained`.
+  2. First look at clip mAP in the fine-tuned run. If it is not well above E1's 0.56, the backbone input or the
+     learning rates are off, and Q1 means nothing until that is fixed.
+  3. If Q1 passes: a larger and more varied event set (FSD50K-style) is the next strong-GPU job. If Q3 passes and
+     Q1 fails: write it up as the negative; the TF-SED line closes.
+- **Needs the owner:**
+  - A1: the listening test for the post-hoc reallocation curve, and reloading the phone page for clean capture.
+  - After E2 the backlog has no strong-GPU work. B2, B3 and B5 are covered by prior work. A new direction would
+    help.
+- **Known problems:** one strong-tier machine has a faulty GPU and stays excluded. Two small-tier slots are idle.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-05: A1 several devices in one room (M1 PASS, M2 wrong, M3 mixed, M4 PASS, R1 PASS, S1/S2 FAIL, S3 PASS)
 
 Start state: the room was free overnight with three phones on the local network and the laptop. The phone lab page
