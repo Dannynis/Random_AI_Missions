@@ -54,7 +54,9 @@ several-devices work from last night was already reported (entry below). Others'
   - A1: the listening test for the post-hoc reallocation curve, and reloading the phone page for clean capture.
   - After E2 the backlog has no strong-GPU work. B2, B3 and B5 are covered by prior work. A new direction would
     help.
-- **Known problems:** one strong-tier machine has a faulty GPU and stays excluded. Two small-tier slots are idle.
+- **Known problems:** a second strong-tier machine showed the same hardware GPU fault today; it killed the first
+  fine-tuned run after 8 minutes. Both machines are now excluded and both strong runs were resubmitted. Two
+  small-tier slots are idle.
 - **Confidentiality:** grep clean apart from the known dataset-filename false positives.
 
 ## 2026-12-05: A1 several devices in one room (M1 PASS, M2 wrong, M3 mixed, M4 PASS, R1 PASS, S1/S2 FAIL, S3 PASS)
