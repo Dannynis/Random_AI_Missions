@@ -242,3 +242,9 @@ Earlier room runs recorded every playback on two microphones at once (the laptop
   both microphones (`pcB`, `pcA`, `pcAr`, `pc7`), pooled over all marked conditions, two-microphone pooling beats the
   better single microphone by at least 0.05. The decision-level numbers above say most failures are shared, so this
   could fail; it passes only if soft evidence that is too weak on each microphone adds up.
+
+### Results (2026-12-05)
+M1 PASS, M2 prediction wrong (two phones 8 ms apart help: 0.613 against 0.517 alone), M3 mixed, M4 PASS (a third
+phone 100 ms late lowers it to 0.470), S1 FAIL by a hair, S2 FAIL, S3 PASS, R1 PASS on the point estimate (0.849
+pooled against 0.792 for the better microphone). Tables and limits: the 2026-12-05 section of
+`reports/2026-11-24-a1-ota-watermark`.

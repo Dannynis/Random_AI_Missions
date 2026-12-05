@@ -174,3 +174,82 @@ and without the post-hoc water-filling curve, on the same streams. Protocol and 
   untouched model is the best of these options by a wide margin, so it stays the recommended form. Adding seeds 2-4
   would not change this decision, so they were not queued. The open question from the precondition check is
   unchanged: only a listening test can show that the curve is as inaudible as plain at equal PESQ.
+
+## Follow-up (2026-12-05): several devices in one room: M1 PASS, M2 prediction wrong (two phones help), M3 mixed, M4 PASS, R1 PASS, S1/S2 FAIL, S3 PASS
+Protocol and pre-stated tests: `experiments/a1_ota_watermark/README.md` (three follow-up sections dated 2026-12-05).
+Success is the correct payload with the CRC accepted at list size 1 under the 1 % false-alarm rule. Room rows are
+50 clips per condition; "pooled" is over the five marked conditions plus the plain mark at PESQ 4.4 (300 clips).
+
+### Room: phones as loudspeakers, laptop microphone (the only clean microphone that night)
+| run | plain 4.4 | plain 4.5 | eqwf 4.5 | eqwf 4.6 | eqwf2 4.5 | eqneg 4.5 | pooled (95 %) |
+|---|---|---|---|---|---|---|---|
+| A: phone 1 alone | 0.82 | 0.40 | 0.78 | 0.18 | 0.90 | 0.02 | 0.517 (0.46-0.57) |
+| B: phone 2 alone (same model) | 0.82 | 0.42 | 0.82 | 0.14 | 0.82 | 0.02 | 0.507 (0.45-0.56) |
+| C: phones 1 + 2, same audio | 0.92 | 0.62 | 0.96 | 0.22 | 0.90 | 0.06 | 0.613 (0.56-0.67) |
+| F: phones 1 + 2 + 3, same audio | 0.76 | 0.42 | 0.78 | 0.10 | 0.74 | 0.02 | 0.470 (0.41-0.53) |
+| D: phone 1 + another marked programme on phone 2 | 0.00 | 0.00 | 0.02 | 0.00 | 0.02 | 0.00 | 0.007 |
+| E: phone 3 alone | 0 | 0 | 0 | 0 | 0 | 0 | 0.000 (not audible at this microphone) |
+
+The phones are quiet at the laptop microphone in this layout (programme 0 to 5 dB above the room noise), which is
+why single-phone success is near 0.5 and not at the ceiling.
+- **M1 PASS (reallocation carries to phone loudspeakers).** Over A and B (100 clips per condition) `eqwf` at
+  PESQ 4.5 scores 0.80 against 0.41 for the plain mark at the same PESQ; `eqwf2` 0.86; the reversed curve 0.02.
+  The curve built on a desktop loudspeaker is worth about as much on a phone loudspeaker it never saw.
+- **M2: the prediction was wrong; two phones help.** C beats A by +0.097 (paired 95 % interval +0.057 to +0.140; 38
+  clips gained, 9 lost) and B by +0.107. The two phones of one model started 8 ms apart and their clocks stayed
+  together for the whole 85 minutes, so the second copy acted as an early reflection, not as an echo.
+- **M4 PASS, and it shows where the limit is.** Adding the third phone (another model) lowers success from 0.613 to
+  0.470 (paired −0.143, interval −0.190 to −0.097). Its copy arrived about 100 ms late (97 ms at the start, 117 ms at
+  the end), measured from the recording.
+- **M3 mixed.** With another marked programme playing from the second phone, the scored programme is decoded
+  correctly on 93 of 300 clips before the false-alarm rule (155 of 300 for phone 1 alone), so the drop part passes.
+  The false-alarm part fails: the decoder accepted the other programme's payload on 11 of the 50 unmarked clips and
+  on 40 marked ones. That is correct detection of a mark that really is in the room, but it means the 1 % rule,
+  calibrated on those "unmarked" clips, rejects nearly everything (0.007). A decoder in a room with two marked
+  programmes reports whichever it locks to.
+- Run E gives no information: phone 3 is too quiet at the laptop microphone (alignment correlation 0.02).
+
+### The same questions in simulation (2 seeds x 300 streams, PESQ 4.5, plain mark / `eqwf`)
+| condition | plain | eqwf |
+|---|---|---|
+| one loudspeaker (`ota`) | 0.793 | 0.928 |
+| second loudspeaker, same audio, 0 / 3 / 10 ms late | 0.850 / 0.863 / 0.872 | 0.958 / 0.958 / 0.972 |
+| ... 30 / 100 / 300 ms late | 0.745 / 0.542 / 0.715 | 0.908 / 0.763 / 0.917 |
+| second loudspeaker, another marked stream at 0 / −6 / −12 dB | 0.165 / 0.337 / 0.515 | 0.297 / 0.540 / 0.735 |
+| noisy room, one microphone | 0.478 | 0.700 |
+| noisy room, best of 2 / 3 independent microphones | 0.662 / 0.768 | 0.860 / 0.920 |
+
+- **S1 FAIL as stated, by a hair.** 100 ms and 300 ms are 0.25 and 0.08 below one loudspeaker and 0 to 10 ms are
+  above it, as predicted, but 30 ms is 0.048 below, short of the 0.05 it needed. The shape matches the room: a
+  second copy within 10 ms helps (+0.06 to +0.08), one 100 ms late is the worst case.
+- **S2 FAIL.** An equal-level marked interferer costs 0.63 as predicted, but at −12 dB it still costs 0.28, far from
+  "within 0.05". The decoder has little tolerance for a second marked programme.
+- **S3 PASS, but it does not transfer.** Best of three independent recordings gains +0.29 in the noisy room. Real
+  microphones in one room are not independent: see the next table.
+- At PESQ 4.0 every condition except the interferer is at 0.93 or above, so none of this matters at that strength.
+
+### Two microphones, one playback (four earlier 300-clip room sets, laptop microphone + phone over USB)
+| | success (1,200 clips) |
+|---|---|
+| laptop microphone | 0.725 |
+| phone microphone | 0.792 |
+| higher-scoring of the two decodes | 0.817 |
+| either one correct (perfect picker) | 0.830 |
+| both windows decoded as one 16 s recording (`--also`) | 0.849 |
+
+- **R1 PASS on the point estimate.** Pooling beats the better microphone by +0.057 (paired 95 % interval +0.042 to
+  +0.072, so the interval reaches below the 0.05 it had to clear). It decodes 37 clips neither microphone decoded
+  alone and loses 14, so it is above what any rule that picks between the two decodes can reach.
+- Picking between decodes is nearly worthless here (+0.025 over the phone; +0.016 over 23 runs and 4,300 clips):
+  the clips that fail on one microphone fail on the other.
+- One of the four sets shows 1 accepted decode on its 50 unmarked clips with pooling (none on single microphones);
+  the other three show none. Too few to call, noted.
+- The updated scorer reproduces the earlier single-microphone numbers exactly.
+
+### Limits
+- One room, one layout, one night; each room row is 50 clips per condition.
+- The phone browsers' microphone capture dropped 10 to 40 ms buffers that night (fixed in the page since), so no
+  phone-microphone number is reported as a result. Scored unrepaired for information only, they reach 0.22 to 0.53
+  pooled where the laptop microphone has 0.51 for the same playback.
+- The two-phone gain depends on the 8 ms start offset, which came from two phones of one model starting together by
+  luck of their players; the lab can add a deliberate delay per phone but did not sweep it in the room.

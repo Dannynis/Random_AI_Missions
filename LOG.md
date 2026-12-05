@@ -2,6 +2,41 @@
 
 Newest entry first.
 
+## 2026-12-05: A1 several devices in one room (M1 PASS, M2 wrong, M3 mixed, M4 PASS, R1 PASS, S1/S2 FAIL, S3 PASS)
+
+Start state: the room was free overnight with three phones on the local network and the laptop. The phone lab page
+existed but had only been tested with simulated phones.
+
+### Built
+- Phone lab (`experiments/a1_ota_watermark/phone_lab`): several loudspeakers at once with an optional delay each,
+  each with its own playlist; a native sound-card client for the computer; a remote page reload.
+- A capture fault, found on a 2.5-minute check before the long runs: the phone page routed the microphone through
+  the audio graph, and the phone browsers dropped 10 to 40 ms buffers (0.2 to 0.6 % of the audio). The page now
+  reads the microphone track directly. The phones still had the old page that night, so only the laptop microphone
+  was clean. `phone_lab/retime.py` repairs such recordings from the playlist (works for the phone with rare 40 ms
+  drops, not for the two with frequent 10 ms drops); not used for any reported number.
+- Scorer: `real_ota.py score --also` pools several microphones' windows of a clip as one longer recording.
+  `multidev_report.py` builds the tables. Simulated conditions `ota2_<ms>`, `otax_<dB>`, `ota#k` in `wmx.py`.
+
+### Verdicts (section added to `reports/2026-11-24-a1-ota-watermark`)
+- **M1 PASS.** On phone loudspeakers `eqwf` at PESQ 4.5 scores 0.80 against 0.41 for the plain mark; reversed 0.02.
+- **M2: prediction wrong.** Two phones of one model playing the same audio score 0.613 against 0.517 and 0.507
+  alone (paired +0.097, interval +0.057 to +0.140). They started 8 ms apart and stayed together.
+- **M4 PASS.** A third phone, about 100 ms late, lowers it to 0.470.
+- **M3 mixed.** A second marked programme takes correct decodes from 155 to 93 of 300, and its own payload is
+  accepted on 11 of 50 unmarked clips, so the false-alarm rule then rejects nearly everything.
+- **Simulation.** A second loudspeaker within 10 ms helps (+0.06 to +0.08), 100 ms late costs 0.25 (S1 FAIL only
+  because 30 ms cost 0.048, not 0.05). An interferer at −12 dB still costs 0.28 (S2 FAIL). Best of three
+  independent microphones gains 0.29 in noise (S3 PASS).
+- **R1 PASS on the point estimate.** On four earlier two-microphone sets (1,200 clips) pooling both microphones
+  scores 0.849 against 0.792 for the better one (+0.057, interval +0.042 to +0.072); picking between the two
+  decodes gives 0.817, a perfect picker 0.830.
+
+### Open
+- The phones need the page reloaded once to get clean capture; then the speaker-by-microphone matrix and
+  three-microphone pooling can be run.
+- A delay sweep in the room (the lab can delay each phone) to see where two loudspeakers stop helping.
+
 ## 2026-12-04: A1 ratematch closed (R1/R2 FAIL), A1 realloc closed (P1 FAIL), E1 launched at two widths
 
 Start state: one lab job was running, the A1 reallocation `wfl` arm. The three A1 ratematch jobs and the `base`,
