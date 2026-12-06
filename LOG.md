@@ -2,6 +2,44 @@
 
 Newest entry first.
 
+## 2026-12-06: compute unreachable all session; no verdicts, no launches
+
+Start state unknown: the compute could not be reached for the whole session (connections timed out; the same
+fault as on 2026-12-03). The three E2 runs (fine-tuned, random-init, frozen) were queued or running at the end of the
+last session and may have finished; their results could not be read.
+
+### Verdicts settled this session
+- None. E2 Q1-Q3 are still open.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-06-horn-channel-thresholds` (PR #71):** a CPU-scale study of the horn background
+  matcher's deployed thresholds. Channel-aware calibration removes the earlier score shift, and with it the recall
+  gain of random-channel training. Its follow-ups (full-scale re-run of a gradient-boosted matcher, narrower
+  calibration channels) are CPU work and need no strong GPU.
+- **A1 follow-up candidate, robustness to neural-codec resynthesis:** prior-work search found it crowded (five
+  2025-26 preprints; references added under A1 in `HYPOTHESES.md`). Not built.
+
+### Launched this session
+- Nothing (no access).
+
+### Handoff for the next session
+- **Running/queued** (as of the last session; not verified today): strong = 2 (E2 fine-tuned, E2 random-init);
+  small = 1 (E2 frozen).
+- **Check next:** everything in the 2026-12-05 handoff still applies.
+  1. Confirm the three E2 jobs finished; resubmit any that failed or were preempted (they resume from their
+     checkpoints only if the run directory is reused).
+  2. Read the three E2 summaries: Q1 and Q2 from the fine-tuned run, Q3 paired by seed between fine-tuned and
+     random-init. Check the fine-tuned clip mAP first. Write `reports/<date>-e2-tfsed-pretrained`.
+  3. Then decide on the TF-SED line (larger event set if Q1 passes; close it if Q1 fails and Q3 passes).
+- **Needs the owner:**
+  - The compute could not be reached on two of the last four days. If access needs a manual step, the daily
+    session cannot do it on its own.
+  - After E2 the backlog still has no strong-GPU work (B2, B3, B5 and the neural-codec A1 follow-up are covered by
+    prior work). A new direction from the owner would help.
+  - A1: the listening test, and reloading the phone page for clean capture.
+- **Known problems:** compute unreachable today; two strong-tier machines with GPU memory faults are excluded.
+- **Confidentiality:** grep run before push.
+
 ## 2026-12-05 (evening): E1 closed (R1 FAIL, R2 FAIL, R3 not robust), E2 launched in three backbone modes
 
 Start state: no lab jobs were running or queued. Both E1 runs (U-Net width 32 and width 64) had finished. The A1

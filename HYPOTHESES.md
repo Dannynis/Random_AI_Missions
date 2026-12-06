@@ -25,6 +25,13 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
     needs the owner.
 - **Next after the simulated run (needs the owner's hardware):** play the 300 test streams of one seed through a real
   loudspeaker and record them with a phone / laptop microphone in two rooms; rerun the same receivers on the recordings.
+- **Candidate follow-up considered 2026-12-06: robustness to neural-codec resynthesis (EnCodec / DAC / SNAC).**
+  Not built: crowded. Neural codecs are the known weak point of AudioSeal and WavMark even when trained with them
+  (arXiv 2505.19663). Latent-space marks robust to resynthesis (Latent-Mark, arXiv 2603.05310; DeltaMark, arXiv
+  2609.25830), cross-codec training with frozen codecs made differentiable (arXiv 2611.04716), and a codec-internal
+  probe that finds no transfer from 24 kHz to 16 kHz EnCodec (arXiv 2607.21132) cover it. The only open part is the
+  joint chain (play-and-record, then a neural codec), which is a narrow extension of the Opus follow-up above.
+  Revisit only if the owner wants A1 pushed toward a paper on that combination.
 
 ### A2. Learned query policies for cold-start active learning, beyond MNIST  (`done`, negative: `reports/2026-11-24-a2-al-policy`)
 - **Origin:** GAL sessions and PRs #16, #36. A 15-feature MLP policy trained with group-relative RL beat BALD and
