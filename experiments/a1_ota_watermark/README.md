@@ -281,3 +281,12 @@ Pooled success over the six marked conditions (CRC accepted, list size 1, 1 % fa
 - **The fixed phone capture works:** a phone microphone now scores like the laptop's (0.51 to 0.56 for one Pixel
   recording the other's playback, against 0.43 to 0.50 on the laptop for the same runs).
 - `eqneg` decodes nothing and no unmarked clip is accepted in any run, as before.
+
+### Repeat (2026-12-07 afternoon), pre-stated before the runs
+Same room and layout, same two phones and cut set. Runs in this order: phone 1 alone, +30, +20, +40, +60, +30, +0 ms.
+Recorded by the laptop's raw microphone and a second computer's browser microphone (the third device in the morning
+table was this computer, not a phone).
+- **T1 (the +30 ms dip is real).** On the laptop microphone, pooled success over the two new +30 ms runs is at least
+  0.15 below the mean of this session's phone-1-alone and +0 ms runs. Fails if the gap is under 0.15.
+- **T2 (shape, reported either way).** Success at +20, +40 and +60 ms on both microphones, to show whether the dip
+  is a narrow notch around 30 ms or a band.
