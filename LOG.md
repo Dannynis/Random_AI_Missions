@@ -2,6 +2,25 @@
 
 Newest entry first.
 
+## 2026-12-07: A1 delay between two phone loudspeakers (room, exploratory): +30 ms breaks decoding, other delays +0.05
+
+### Verdicts settled this session
+- No pre-stated test. Exploratory room sweep: two phones playing the same audio with an extra start delay of 0, 10,
+  30, 100 or 300 ms, against each phone alone (20-minute cut set, 72 marked clips per run, laptop raw microphone
+  and a third phone recording). +30 ms drops pooled success to 0.125 (laptop) / 0.208 (phone) from 0.43 to 0.50
+  alone (paired: -0.34 [-0.44, -0.24], -0.22 [-0.31, -0.12]); the other four delays average +0.05 over single
+  phones. One run per delay; the dip needs a repeat. Details: A1 README and report, 2026-12-07 sections.
+- Phone microphones with the fixed page (direct track capture) now score like the laptop microphone.
+
+### Launched this session
+- 7 room runs (A1 phone lab) and 16 small scoring jobs, all finished; results under `results/a1_ota_watermark/`
+  (1383922 to 1385079).
+
+### Handoff for the next session
+- **Running/queued:** nothing of this session.
+- **Check next:** repeat +30 ms and fill 20 to 60 ms in the room (same layout if possible) before reading the dip
+  as a property of the mark; three-microphone pooling is now possible with the fixed phone capture.
+
 ## 2026-12-06: compute unreachable all session; no verdicts, no launches
 
 Start state unknown: the compute could not be reached for the whole session (connections timed out; the same

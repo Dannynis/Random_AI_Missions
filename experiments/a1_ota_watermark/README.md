@@ -248,3 +248,36 @@ M1 PASS, M2 prediction wrong (two phones 8 ms apart help: 0.613 against 0.517 al
 phone 100 ms late lowers it to 0.470), S1 FAIL by a hair, S2 FAIL, S3 PASS, R1 PASS on the point estimate (0.849
 pooled against 0.792 for the better microphone). Tables and limits: the 2026-12-05 section of
 `reports/2026-11-24-a1-ota-watermark`.
+
+## Follow-up (2026-12-07): delay between two phone loudspeakers, in the room
+Not pre-stated (exploratory): the 2026-12-05 gain from two phones rested on an 8 ms start offset that came by luck.
+Same room, a new layout; two phones of one model play, one at a deliberate extra start delay of 0, 10, 30, 100 or
+300 ms (sent over the network, so the real offset carries some start jitter that could not be measured: the
+loudspeakers reach the laptop microphone too weakly for the two arrivals to be told apart). Baselines: each phone
+alone. Seven runs of a 20-minute cut of the reallocation set (12 clips per condition, the first 12 streams of the
+same playlist, so 72 marked clips per run); orders interleaved (alone, 0, 30, 100, 10, 300, alone). Recorded by the
+laptop's raw microphone and by a third phone running the fixed page (the first phone-microphone recordings with
+the direct track capture: 0.11 to 0.15 s of audio lost per 20 minutes, against 0.3 to 0.7 % before).
+`multidev_report.py room --streams 12` scores the cut set; per-clip comparisons are paired bootstraps.
+
+| run | laptop mic | phone mic |
+|---|---|---|
+| phone 1 alone | 0.431 | 0.375 |
+| phone 2 alone | 0.500 | 0.472 |
+| both, +0 ms | 0.486 | 0.556 |
+| both, +10 ms | 0.542 | 0.375 |
+| both, +30 ms | **0.125** | **0.208** |
+| both, +100 ms | 0.556 | 0.597 |
+| both, +300 ms | 0.472 | 0.389 |
+
+Pooled success over the six marked conditions (CRC accepted, list size 1, 1 % false-alarm rule, two-fold).
+- **One delay breaks decoding:** +30 ms is 0.34 below the single phones on the laptop microphone [-0.44, -0.24]
+  and 0.22 below on the phone microphone [-0.31, -0.12]. The bit error rate of the plain mark rises to 0.46 (0.08
+  to 0.14 at the other settings), so this is the decoder failing, not the threshold. One run per delay: a repeat of
+  +30 ms (and of 20 to 60 ms) is needed before calling it a property of the mark.
+- **The other delays neither help nor hurt much:** the four other two-phone runs average +0.05 over the single
+  phones on both microphones (laptop [-0.01, +0.12], phone [+0.00, +0.11]). +100 ms, the worst delay in simulation,
+  is among the best here.
+- **The fixed phone capture works:** a phone microphone now scores like the laptop's (0.51 to 0.56 for one Pixel
+  recording the other's playback, against 0.43 to 0.50 on the laptop for the same runs).
+- `eqneg` decodes nothing and no unmarked clip is accepted in any run, as before.

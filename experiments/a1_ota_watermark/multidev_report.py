@@ -1,13 +1,15 @@
 """Tables for the several-devices follow-up (README, 2026-12-05).
 
 usage: python multidev_report.py sim <eval_multidev_seed*.json ...>
-       python multidev_report.py room <label=real_*.json ...> [--combine name=labelA,labelB,...]
+       python multidev_report.py room <label=real_*.json ...> [--combine name=labelA,labelB,...] [--streams N]
 
 `sim`: success (CRC accepted at list size 1, 1 % false-alarm rule, two-fold) per condition, mean over the seed files,
 and best-of-K selection over independent recordings (`ota`, `ota#1`, `ota#2`): per stream the accepted decode with
 the highest score wins, and the false-alarm threshold is set on the highest of the K unmarked scores.
 `room`: the same table per scored recording, pooled over the marked conditions, with Wilson 95 % intervals, and
-optional best-of-K selection over several microphones' recordings of one playback (`--combine`).
+optional best-of-K selection over several microphones' recordings of one playback (`--combine`). `--streams N`
+keeps only streams 0..N-1, for a cut set that played the first N streams of each condition (per-recording arrays
+always hold every stream of the full set, and absent ones would otherwise count as misses).
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ import sys
 import numpy as np
 
 RULE = "crc@1"
+KEEP = None                                                     # --streams N: only the first N streams were played
 
 
 def wilson(k, n, z=1.96):
@@ -45,9 +48,9 @@ def two_fold(correct, out_p, sc_p, out_n, sc_n, fa=0.01):
     return float(np.mean(suc)), float(np.mean(wrong)), float(np.mean(fal))
 
 
-def per_rec(row, use=None):
+def per_rec(row):
     p = row["per_rec"]
-    a = [np.array(p[k]) for k in ("correct", "out_pos", "score_pos", "out_neg", "score_neg")]
+    a = [np.array(p[k])[:KEEP] for k in ("correct", "out_pos", "score_pos", "out_neg", "score_neg")]
     c, op, sp, on, sn = a[0].astype(bool), a[1].astype(bool), a[2].astype(float), a[3].astype(bool), a[4].astype(float)
     return c, op, sp, on, sn
 
@@ -94,6 +97,9 @@ def sim(files):
 
 
 def room(args):
+    global KEEP
+    if "--streams" in args:
+        i = args.index("--streams"); KEEP = int(args[i + 1]); args = args[:i] + args[i + 2:]
     comb = {}
     while "--combine" in args:
         i = args.index("--combine"); name, labels = args[i + 1].split("=", 1)
