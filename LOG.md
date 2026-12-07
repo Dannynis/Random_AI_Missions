@@ -2,6 +2,65 @@
 
 Newest entry first.
 
+## 2026-12-07 (evening): E2 closed (Q1 FAIL, Q2 FAIL, Q3 PASS at the bar); frozen backbone beats the energy mask; E3 launched
+
+Start state: no lab jobs were running or queued. The three E2 runs had all finished on 2026-12-06, while the compute
+could not be reached. The A1 room session ran in parallel today; its files were left alone. Others' jobs were left
+alone.
+
+### Verdicts settled this session
+- **E2 weak-label T-F segmentation on a pretrained audio transformer: Q1 FAIL, Q2 FAIL, Q3 PASS (at the bar).**
+  Report `reports/2026-12-07-e2-tfsed-pretrained` with one figure. 5 arms × 5 seeds per backbone mode.
+  - Pretraining works as a tagger: clip mAP 0.71 fine-tuned against 0.36 from random init (E1: 0.56).
+  - Q1: the fine-tuned weak head (`gwrp995_gate`, 0.170) still loses to its class-blind energy control (0.185),
+    −0.015 on 0/5 seeds.
+  - Q2: the gap to strong labels is 0.229 against a 0.105 bar.
+  - Q3: fine-tuned − random init = +0.031 against a +0.03 bar (4/5 seeds at the bar, 5/5 positive).
+  - By the pre-stated reading this is the stronger negative: a good tagger fine-tuned on clip tags still does not
+    localise better than "where it is loud".
+  - **Descriptive, not pre-stated:** the *frozen* backbone gives 0.234 against 0.195 for energy (+0.039, 5/5 seeds),
+    and +0.064 over the fine-tuned head (5/5). Fine-tuning helps the strong-label arm (+0.045). Mask mass inside the
+    ground truth: 0.73 frozen against 0.35 fine-tuned. This needs a pre-stated replication (E3).
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-07-nnb-rollout-expert-iter` (PR #72):** rollout-labelled expert iteration for the
+  network-growth controller. 10 of 10 fits end worse than the warm start, because one decision's effect (~0.02 J)
+  is below the noise of a single rollout (~0.1 J). The suggested next step (averaging 8 to 16 rollouts per state)
+  is tiny-MLP work and gains little from a strong GPU. B5 stays covered by prior work.
+
+### Launched this session
+- **E3 (`experiments/e3_tfsed_locality`), new.** Does fine-tuning on clip tags destroy the backbone's T-F
+  localisation? It reuses the E2 bench, which gained three backbone modes (`top2`, `top4`: only the last 2 / 4 of
+  12 blocks fine-tuned; `lr5e6`: all blocks at a 10× lower lr), an arm filter, and a scene-seed offset for fresh
+  scene sets (default unchanged).
+  - Pre-stated in the README: P1 frozen beats energy by ≥ +0.03 on a fresh scene set (≥ 4/5 seeds); P2 frozen beats
+    fine-tuned by ≥ +0.03 on the fresh set; P3 IoU strictly decreasing frozen > top2 > top4 > ft; P4 `lr5e6`
+    between ft and frozen.
+  - Three runs: `ft@100 + lr5e6@0` and `top2@0 + top4@0` (one strong GPU each), `frozen@100 + frozen@200` (small
+    tier; the second fresh set is descriptive). Arms `gwrp995_gate` (+ energy) and `strong`, 5 seeds.
+  - Tiny runs passed for all new modes and for the scene offset. The scorer `e3_report.py` was checked on the tiny
+    output.
+  - Prior work: frozen backbones with a light head are standard in weakly-supervised object localisation and common
+    as a first stage in sound event detection. No controlled frozen-vs-fine-tuned or trainable-depth comparison for
+    weak-label T-F masks was found.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E3 `ft@100+lr5e6@0`, E3 `top2@0+top4@0`; both waiting for a
+  GPU at the end of the session); small = 1 (E3 frozen). Expected run time 4-6 h each once started.
+- **Check next:**
+  1. Sync, then run `e3_report.py` on the six `summary_*.json` files with the E2 ft and frozen summaries as anchors.
+     Score P1-P4. Write `reports/<date>-e3-tfsed-locality`.
+  2. If P1 and P2 pass: build the second-backbone check (a CNN tagger, or an SSL audio model) to see whether the
+     effect is specific to self-attention. If P1 fails: the E2 frozen result was a property of the scene set; close
+     the TF-SED line as a negative.
+  3. A1 (room session): the +30 ms delay repeat was pre-stated today; its scoring jobs finished at 20:05.
+- **Needs the owner:**
+  - The backlog still has no strong-GPU work beyond E3. A new direction would help.
+  - A1: the listening test.
+- **Known problems:** two strong-tier machines with GPU memory faults stay excluded. Inside a quoted remote script,
+  an escaped `$HF_HOME` path is passed literally (one pair of tiny jobs was cancelled and resubmitted for this).
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-07: A1 delay between two phone loudspeakers (room, exploratory): +30 ms breaks decoding, other delays +0.05
 
 ### Verdicts settled this session
