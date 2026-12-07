@@ -212,7 +212,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   against a +0.05 bar). Strong labels reach 0.328. The weak models barely learn the classes (clip mAP 0.52-0.59, 24
   source recordings per class), so the test says more about the tagger than about pooling.
 
-### E2. Weak-label T-F segmentation on a pretrained audio transformer  (`running` since 2026-12-05, `experiments/e2_tfsed_pretrained`)
+### E2. Weak-label T-F segmentation on a pretrained audio transformer  (`done`: `reports/2026-12-07-e2-tfsed-pretrained` — Q1 FAIL, Q2 FAIL, Q3 PASS at the bar; frozen backbone beats the energy mask, descriptive)
 - **Origin:** E1. Its failure has two possible causes: weak T-F supervision does not localise real events, or the
   from-scratch tagger was too weak to know the classes.
 - **Strong test:** the E1 scenes, heads and metrics on AST base (AudioSet checkpoint) with a light decoder at the
@@ -224,6 +224,25 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior-work check (2026-12-05):** pretrained audio transformers are scored on frame-level detection with strong
   labels (arXiv 2409.09546); weak-label separation uses pretrained taggers for anchors (arXiv 2002.02065). No study
   was found that scores weak-label T-F masks from a pretrained transformer against exact ground truth or an energy mask.
+- **Result (2026-12-07, 5 arms × 5 seeds per mode):** fine-tuned: weak head 0.170 vs energy 0.185 (Q1 FAIL, 0/5),
+  gap to strong 0.229 (Q2 FAIL). Fine-tuned − random init +0.031 (Q3 PASS at the bar). Clip mAP 0.71 (E1 0.56).
+  Descriptive: the *frozen* backbone gives 0.234 vs energy 0.195 (+0.039, 5/5 seeds) and beats the fine-tuned head by
+  +0.064 (5/5), while fine-tuning helps strong labels (+0.045). Mask mass inside ground truth: 0.73 frozen, 0.35
+  fine-tuned. Pre-stated follow-up: E3.
+
+### E3. Does fine-tuning on clip tags destroy T-F localisation?  (`running` since 2026-12-07, `experiments/e3_tfsed_locality`)
+- **Origin:** E2's post-hoc frozen-vs-fine-tuned contrast.
+- **Strong test:** frozen and fine-tuned on a fresh scene set (replication), plus a dose axis on the E2 scenes:
+  fine-tune only the last 2 / 4 of 12 blocks, or all blocks at a 10× lower lr. `gwrp995_gate` + energy control and
+  `strong`, 5 seeds each.
+- **Pre-stated (README):** P1 frozen beats energy by ≥ +0.03 on fresh scenes (≥ 4/5 seeds); P2 frozen beats
+  fine-tuned by ≥ +0.03 on fresh scenes; P3 IoU strictly decreasing frozen > top2 > top4 > ft; P4 lr5e6 between ft
+  and frozen.
+- **Prior-work check (2026-12-07):** frozen backbones with light heads are standard in weakly-supervised object
+  localisation (TriLite, arXiv 2602.23120) and common as a first stage in SED (ATST-SED, arXiv 2309.08153). No
+  controlled frozen-vs-fine-tuned or trainable-depth comparison for weak-label T-F masks was found.
+- **If P1/P2 pass:** a second backbone (a CNN tagger such as PANNs, or an SSL audio model) to see whether the effect
+  is specific to self-attention; then a larger event set.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
