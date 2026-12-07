@@ -6,7 +6,10 @@ usage:
   python e2_bench.py collect               # $RUN_DIR/out/summary.json
 
 env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbone fixed) | scratch (same
-     architecture, random init); E2_TINY=1 for a smoke-scale run; E2_AST = backbone checkpoint name.
+     architecture, random init) | lr5e6 (fine-tuned at a 10x lower backbone lr) | top2 / top4 (only the last 2 / 4
+     encoder blocks fine-tuned; the last three modes were added for E3); E2_ARMS = comma list of arms (default all
+     five); E2_TINY=1 for a smoke-scale run; E2_AST = backbone checkpoint name. E1_SCENE_SEED_OFFSET draws a
+     different scene set (default 0 = the E1 scenes).
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -38,17 +41,18 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
-assert MODE in ("ft", "frozen", "scratch")
+assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4")
+TOPK = {"top2": 2, "top4": 4}.get(MODE)   # fine-tune only the last k encoder blocks (+ final norm)
 AST = os.environ.get("E2_AST", "MIT/ast-finetuned-audioset-10-10-0.4593")
-ARMS = ["gwrp995_gate", "gwrp995", "gwrp99_gate", "gwrp99", "strong"]
+ARMS = os.environ.get("E2_ARMS", "gwrp995_gate,gwrp995,gwrp99_gate,gwrp99,strong").split(",")
 GATED = ("gwrp995_gate", "gwrp99_gate")
 SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
 N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
     dict(train=10000, val=1000, test=2000, test_gain=2000)
-EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30}[MODE]
+EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15}[MODE]
 BATCH = 32
 LR_HEAD = 1e-3
-LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4}[MODE]
+LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
@@ -111,6 +115,10 @@ class ASTSeg(nn.Module):
         self.frozen = mode == "frozen"
         if self.frozen:
             self.ast.requires_grad_(False)
+        if TOPK:
+            self.ast.embeddings.requires_grad_(False)
+            for blk in self.ast.encoder.layer[:len(self.ast.encoder.layer) - TOPK]:
+                blk.requires_grad_(False)
         h = self.ast.config.hidden_size
         self.proj = nn.Conv2d(h, 128, 1)
         self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())
@@ -176,7 +184,7 @@ def train(arm, seed, tr, fbt, norm):
     head = [p for n_, p in model.named_parameters() if not n_.startswith("net.ast.")]
     groups = [dict(params=head, lr=LR_HEAD)]
     if MODE != "frozen":
-        groups.append(dict(params=list(model.net.ast.parameters()), lr=LR_BACKBONE))
+        groups.append(dict(params=[p for p in model.net.ast.parameters() if p.requires_grad], lr=LR_BACKBONE))
     opt = torch.optim.AdamW(groups, weight_decay=1e-4)
     n = len(tr.labels)
     spe = n // BATCH
@@ -321,7 +329,7 @@ def collect():
             per_class[a] = {c: float(np.mean([x[c]["iou"] for x in v])) for c in v[0]}
     per_seed = {f"{a}|{k}": {m: rs[(a, k)]["test"][m] for m in ("iou", "clip_map", "tf_disc_auc")}
                 for a in arms for k in SEEDS if (a, k) in rs}
-    summ = dict(mode=MODE, backbone=AST, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+    summ = dict(mode=MODE, backbone=AST, arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],

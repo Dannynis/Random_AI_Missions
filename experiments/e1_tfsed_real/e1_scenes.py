@@ -29,6 +29,7 @@ TARGETS = ["dog", "rooster", "pig", "cow", "cat", "hen", "crow", "crying_baby", 
 BACKGROUNDS = ["rain", "sea_waves", "crackling_fire", "crickets", "wind", "insects", "airplane", "engine"]
 SPLIT_FOLDS = {"train": (1, 2, 3), "val": (4,), "test": (5,), "test_gain": (5,)}
 SPLIT_SEED = {"train": 1, "val": 2, "test": 3, "test_gain": 3}   # test_gain = test scenes, re-gained
+SCENE_SEED_OFFSET = int(os.environ.get("E1_SCENE_SEED_OFFSET", "0"))   # 0 = the E1 scenes; E3 draws a fresh set
 
 
 @dataclass
@@ -200,7 +201,7 @@ def build_split(split: str, n: int, cfg: SceneConfig | None = None, with_wave: b
         cfg = SceneConfig(**{**cfg.__dict__, "gain_db": 12.0})
     pool = Pool(SPLIT_FOLDS[split], cfg)
     fe = MelFrontend(cfg)
-    rng = np.random.default_rng(SPLIT_SEED[split])
+    rng = np.random.default_rng(SPLIT_SEED[split] + SCENE_SEED_OFFSET)
     out = [make_scene(rng, pool, cfg, fe, with_wave) for _ in range(n)]
     d = SceneData(*(np.stack([o[i] for o in out]) for i in range(4)))
     return (d, np.stack([o[4] for o in out])) if with_wave else d
