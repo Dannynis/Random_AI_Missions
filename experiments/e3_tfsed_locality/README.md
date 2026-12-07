@@ -30,7 +30,8 @@ class-blind energy control) and `strong`, 5 seeds each.
 - **Trainable depth (E2 scenes, offset 0):** `top2` and `top4` fine-tune only the last 2 / 4 of 12 encoder blocks
   (+ final norm) at the E2 backbone lr 5e-5; E2's `frozen` (0 blocks) and `ft` (12 blocks) are the end points.
 - **Learning rate (E2 scenes):** `lr5e6`, all blocks at a 10× lower backbone lr.
-- Runs (one GPU each): `ft@100 lr5e6@0` (48 GB GPU), `top2@0 top4@0` (48 GB GPU), `frozen@100` (11 GB GPU).
+- Runs (one GPU each): `ft@100 lr5e6@0` (48 GB GPU), `top2@0 top4@0` (48 GB GPU), `frozen@100 frozen@200`
+  (11 GB GPU). `frozen@200`, a second fresh scene set, is descriptive only.
 
 ## Pre-stated criteria (paired by seed, 5 seeds; written before any E3 result)
 
