@@ -2,6 +2,59 @@
 
 Newest entry first.
 
+## 2026-12-08: E3 closed (P1-P4 PASS): freeze the backbone for weak-label T-F masks; E4 (CNN backbone) launched
+
+Start state: no lab jobs were running or queued. The three E3 runs had finished overnight. Others' jobs were left
+alone.
+
+### Verdicts settled this session
+- **E3 fine-tuning vs T-F locality on AST: P1 PASS, P2 PASS, P3 PASS, P4 PASS.** Report
+  `reports/2026-12-08-e3-tfsed-locality` with one figure. 5 seeds per configuration.
+  - P1: on a fresh scene set the frozen weak head beats the class-blind energy mask by +0.047 IoU (5/5 seeds).
+  - P2: frozen − fine-tuned = +0.071 on the fresh set (5/5).
+  - P3: 0.234 (frozen) > 0.185 (last 2 blocks) > 0.176 (last 4) > 0.170 (all 12). The curve is a cliff: training 2
+    blocks already removes most of the gain.
+  - P4: all blocks at lr/10 give 0.187, between the two ends.
+  - A second fresh set (descriptive) gives the same frozen numbers (0.240 vs energy 0.198).
+  - Fine-tuning still helps strong labels (+0.045). It lowers clip mAP (0.76 → 0.70-0.71), but lr/10 keeps
+    mAP at 0.74 and still loses locality (mass in GT 0.38 vs 0.73), so overfitting is not the whole story.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-08-beep-two-stage-detector`:** a frozen no-tonal enhancer plus a separate 12 k-parameter
+  detector CNN for beeps. Tiny-CNN work with no strong-GPU angle.
+
+### Launched this session
+- **E4 (`experiments/e4_tfsed_cnn`), new.** Is the fine-tuning damage specific to transformers? The E3 protocol
+  on PANNs CNN14 (16 kHz AudioSet checkpoint). The bench gained an `E2_BACKBONE=cnn14` option: CNN14's own log-mel
+  front end, block-4 and block-6 features, and the same decoder and heads.
+  - Pre-stated in the README: C1 frozen CNN beats energy by ≥ +0.03 (≥ 4/5 positive). C2 frozen − fine-tuned
+    ≥ +0.03 on the E2 scenes. C3 the same on E3's fresh set.
+  - Three runs: `ft@0 ft@100` and `top2@0 top2@100` (one strong GPU each), `frozen@0 frozen@100` (small tier).
+  - Tiny runs passed for ft, top2 and frozen@100.
+  - Prior work: two-stage frozen-then-fine-tune SED recipes cite overfitting. No frozen-vs-fine-tuned weak-label
+    T-F comparison across CNN and transformer backbones was found.
+- Housekeeping: scene and feature caches of the finished E1-E3 runs were deleted. Lab run storage is down to about
+  1 GB.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E4 `ft@0+ft@100`, E4 `top2@0+top2@100`); small = 1 (E4
+  frozen). All were waiting for a GPU at the end of the session.
+- **Check next:**
+  1. The first epoch lines in the E4 logs. Per-step time on the tiny runs looked slow (about 10 s per 2-step
+     epoch against about 2.5 s for AST). If a full epoch takes more than about 5 minutes, profile it (BN at fp16?
+     data loading?) before spending the slot.
+  2. Sync, then run `e4_report.py` on the six summaries with the AST anchors. Score C1-C3 and write
+     `reports/<date>-e4-tfsed-cnn`.
+  3. If C2/C3 pass on the CNN: the rule holds across architectures. Next would be a self-supervised backbone
+     (no tag pretraining) and a larger event set. If C2 fails: the damage is transformer-specific, and attention
+     maps over training would be the next probe.
+- **Needs the owner:**
+  - The TF-SED line now has a clean positive (E3). Decide whether to aim it at a short paper. If yes, the next runs
+    should add a second dataset.
+  - A1: the listening test.
+- **Known problems:** two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-07 (evening): E2 closed (Q1 FAIL, Q2 FAIL, Q3 PASS at the bar); frozen backbone beats the energy mask; E3 launched
 
 Start state: no lab jobs were running or queued. The three E2 runs had all finished on 2026-12-06, while the compute
