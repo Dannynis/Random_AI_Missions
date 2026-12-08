@@ -6,7 +6,8 @@ E3 showed on AST (a ViT-style audio transformer) that a weak-label T-F head on t
 class-blind energy mask (+0.047 IoU, 5/5 seeds) and the same head on the fine-tuned backbone (+0.071, 5/5) on a fresh
 scene set. The damage already appears when only the last 2 of 12 blocks are trained. Fine-tuning also lowered clip mAP
 (0.76 frozen against 0.70 to 0.71 fine-tuned), so on these training folds (24 source recordings per class) part of
-the damage may be plain overfitting rather than attention spreading class evidence across tokens.
+the damage may be plain overfitting rather than attention spreading class evidence across tokens. Against pure
+overfitting: all blocks at a 10× lower learning rate kept clip mAP at 0.74 and still lost most of the locality.
 
 ## Hypothesis
 
@@ -39,7 +40,7 @@ fresh set).
 - **C2, fine-tuning hurts the CNN:** `frozen@0` − `ft@0` (`gwrp995_gate`) ≥ +0.03 on average, positive on ≥ 4/5 seeds.
 - **C3, replicated on fresh scenes:** the same as C2 at offset 100.
 - **Reading.** C2 and C3 pass: the damage is not specific to self-attention. The practical rule "freeze the backbone
-  for weak-label T-F masks" then holds across architectures, and overfitting is the simpler explanation. C2 fails
+  for weak-label T-F masks" then holds across architectures, and token mixing by attention is not needed to explain it. C2 fails
   while C1 passes: the damage is specific to the transformer, which supports the token-mixing explanation.
   C1 fails: CNN14's frozen features do not localise better than energy, and C2 is read only descriptively.
 - **Descriptive:** `top2`, `strong` per mode, mask mass in ground truth, clip mAP, side by side with AST.

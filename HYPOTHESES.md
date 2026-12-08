@@ -230,7 +230,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   +0.064 (5/5), while fine-tuning helps strong labels (+0.045). Mask mass inside ground truth: 0.73 frozen, 0.35
   fine-tuned. Pre-stated follow-up: E3.
 
-### E3. Does fine-tuning on clip tags destroy T-F localisation?  (`running` since 2026-12-07, `experiments/e3_tfsed_locality`)
+### E3. Does fine-tuning on clip tags destroy T-F localisation?  (`done` 2026-12-08, PASS: P1-P4; report `reports/2026-12-08-e3-tfsed-locality`)
 - **Origin:** E2's post-hoc frozen-vs-fine-tuned contrast.
 - **Strong test:** frozen and fine-tuned on a fresh scene set (replication), plus a dose axis on the E2 scenes:
   fine-tune only the last 2 / 4 of 12 blocks, or all blocks at a 10× lower lr. `gwrp995_gate` + energy control and
@@ -243,6 +243,20 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   controlled frozen-vs-fine-tuned or trainable-depth comparison for weak-label T-F masks was found.
 - **If P1/P2 pass:** a second backbone (a CNN tagger such as PANNs, or an SSL audio model) to see whether the effect
   is specific to self-attention; then a larger event set.
+- **Result (2026-12-08, 5 seeds):** P1 frozen − energy on fresh scenes +0.047 (5/5); P2 frozen − fine-tuned +0.071
+  (5/5); P3 0.234 > 0.185 (top2) > 0.176 (top4) > 0.170 (ft); P4 lr/10 0.187. All PASS. The depth curve is a cliff:
+  2 trained blocks remove most of the gain. lr/10 keeps clip mAP 0.74 (frozen 0.76, ft 0.71) but mask mass in GT
+  falls to 0.38 (frozen 0.73), so the loss is not only overfitting. Fine-tuning still helps strong labels (+0.045).
+
+### E4. Is the fine-tuning damage specific to transformers?  (`running` since 2026-12-08, `experiments/e4_tfsed_cnn`)
+- **Origin:** E3.
+- **Strong test:** the E3 protocol on PANNs CNN14 (16 kHz AudioSet): frozen, fine-tuned, last 2 blocks, on the E2
+  scenes and E3's fresh set; `gwrp995_gate` + energy control and `strong`, 5 seeds.
+- **Pre-stated (README):** C1 frozen CNN beats energy ≥ +0.03 (≥ 4/5 positive); C2 frozen − ft ≥ +0.03 on the E2
+  scenes; C3 the same on the fresh set.
+- **Prior-work check (2026-12-08):** two-stage frozen-then-fine-tune SED recipes (ATST-SED arXiv 2309.08153; DCASE
+  2024 PaSST systems) cite overfitting; no frozen-vs-fine-tuned weak-label T-F comparison across CNN and transformer.
+- **Next:** if the effect holds on both, a self-supervised backbone (no tag pretraining) and a larger event set.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
