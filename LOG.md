@@ -2,6 +2,23 @@
 
 Newest entry first.
 
+## 2026-12-09: A1 two-loudspeaker delay: the commanded delay is not the arrival gap; failure follows the measured gap
+
+### Verdicts settled this session
+- **A1 delay repeat, T1 FAIL** (pre-stated 2026-12-07): the two new +30 ms runs sit +0.000 [-0.069, +0.069] from
+  phone-alone and +0 ms on the laptop microphone. T2: +20 ms fine, +40 and +60 ms collapse (0.04 to 0.21).
+- Exploratory, with sweep markers at the start and end of each phone's copy (`phone_lab/chirp_offsets.py`): phone
+  start jitter spans at least -230 to +130 ms, so commanded delays mean little. Measured gaps of -44 / -78 ms decode
+  at 0.25 / 0.06 (laptop), gaps of +5 / -179 ms at 0.51 / 0.39; paired -0.30 [-0.38, -0.22]. Drift ~6 ms per run.
+- The earlier write-ups called the second computer's browser microphone a third phone; corrected.
+
+### Launched this session
+- Room: one phone plays the cut set premixed with its own copy at exact gaps (0 to 180 ms) plus the plain set, four
+  shuffled rounds (~11 h), each run scored as it ends. The second Samsung and the second computer were silent as
+  loudspeakers in 2.5-minute checks, and phone 1 left, so two-loudspeaker runs are paused.
+- GPU: 6 small jobs scoring two real single-phone recordings added at 25 gaps (-90 to +300 ms), and each recording
+  added to itself (`real_ota.py score --mix_with --mix_delays_ms`, new options).
+
 ## 2026-12-08: E3 closed (P1-P4 PASS): freeze the backbone for weak-label T-F masks; E4 (CNN backbone) launched
 
 Start state: no lab jobs were running or queued. The three E3 runs had finished overnight. Others' jobs were left
@@ -119,7 +136,8 @@ alone.
 ### Verdicts settled this session
 - No pre-stated test. Exploratory room sweep: two phones playing the same audio with an extra start delay of 0, 10,
   30, 100 or 300 ms, against each phone alone (20-minute cut set, 72 marked clips per run, laptop raw microphone
-  and a third phone recording). +30 ms drops pooled success to 0.125 (laptop) / 0.208 (phone) from 0.43 to 0.50
+  and a second computer's browser microphone recording; first logged as a third phone). +30 ms drops pooled
+  success to 0.125 (laptop) / 0.208 (second computer) from 0.43 to 0.50
   alone (paired: -0.34 [-0.44, -0.24], -0.22 [-0.31, -0.12]); the other four delays average +0.05 over single
   phones. One run per delay; the dip needs a repeat. Details: A1 README and report, 2026-12-07 sections.
 - Phone microphones with the fixed page (direct track capture) now score like the laptop microphone.

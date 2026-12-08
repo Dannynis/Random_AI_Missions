@@ -256,11 +256,10 @@ Same room, a new layout; two phones of one model play, one at a deliberate extra
 loudspeakers reach the laptop microphone too weakly for the two arrivals to be told apart). Baselines: each phone
 alone. Seven runs of a 20-minute cut of the reallocation set (12 clips per condition, the first 12 streams of the
 same playlist, so 72 marked clips per run); orders interleaved (alone, 0, 30, 100, 10, 300, alone). Recorded by the
-laptop's raw microphone and by a third phone running the fixed page (the first phone-microphone recordings with
-the direct track capture: 0.11 to 0.15 s of audio lost per 20 minutes, against 0.3 to 0.7 % before).
-`multidev_report.py room --streams 12` scores the cut set; per-clip comparisons are paired bootstraps.
+laptop's raw microphone and by a second computer's browser microphone (first written up as a third phone, which it
+is not). `multidev_report.py room --streams 12` scores the cut set; per-clip comparisons are paired bootstraps.
 
-| run | laptop mic | phone mic |
+| run | laptop mic | second computer |
 |---|---|---|
 | phone 1 alone | 0.431 | 0.375 |
 | phone 2 alone | 0.500 | 0.472 |
@@ -272,14 +271,15 @@ the direct track capture: 0.11 to 0.15 s of audio lost per 20 minutes, against 0
 
 Pooled success over the six marked conditions (CRC accepted, list size 1, 1 % false-alarm rule, two-fold).
 - **One delay breaks decoding:** +30 ms is 0.34 below the single phones on the laptop microphone [-0.44, -0.24]
-  and 0.22 below on the phone microphone [-0.31, -0.12]. The bit error rate of the plain mark rises to 0.46 (0.08
+  and 0.22 below on the second computer [-0.31, -0.12]. The bit error rate of the plain mark rises to 0.46 (0.08
   to 0.14 at the other settings), so this is the decoder failing, not the threshold. One run per delay: a repeat of
   +30 ms (and of 20 to 60 ms) is needed before calling it a property of the mark.
 - **The other delays neither help nor hurt much:** the four other two-phone runs average +0.05 over the single
-  phones on both microphones (laptop [-0.01, +0.12], phone [+0.00, +0.11]). +100 ms, the worst delay in simulation,
-  is among the best here.
-- **The fixed phone capture works:** a phone microphone now scores like the laptop's (0.51 to 0.56 for one Pixel
-  recording the other's playback, against 0.43 to 0.50 on the laptop for the same runs).
+  phones on both microphones (laptop [-0.01, +0.12], second computer [+0.00, +0.11]). +100 ms, the worst delay in
+  simulation, is among the best here.
+- **The fixed phone capture works:** a phone microphone (the idle Pixel during the single-phone runs; 0.11 to 0.15 s
+  of audio lost per 20 minutes, against 0.3 to 0.7 % before) scores 0.51 to 0.56, against 0.43 to 0.50 on the laptop
+  for the same runs.
 - `eqneg` decodes nothing and no unmarked clip is accepted in any run, as before.
 
 ### Repeat (2026-12-07 afternoon), pre-stated before the runs
@@ -290,3 +290,55 @@ table was this computer, not a phone).
   0.15 below the mean of this session's phone-1-alone and +0 ms runs. Fails if the gap is under 0.15.
 - **T2 (shape, reported either way).** Success at +20, +40 and +60 ms on both microphones, to show whether the dip
   is a narrow notch around 30 ms or a band.
+
+| run (afternoon) | laptop mic | second computer |
+|---|---|---|
+| phone 1 alone | 0.486 | 0.500 |
+| both, +30 ms | 0.444 | 0.444 |
+| both, +20 ms | 0.486 | 0.472 |
+| both, +40 ms | **0.056** | **0.153** |
+| both, +60 ms | **0.042** | 0.208 |
+| both, +30 ms | 0.444 | 0.375 |
+| both, +0 ms | 0.403 | 0.389 |
+
+- **T1 FAIL.** The two +30 ms runs minus the mean of phone-1-alone and +0 ms: +0.000 [-0.069, +0.069] on the laptop
+  microphone (second computer -0.035). The morning's +30 ms dip did not repeat at +30 ms.
+- **T2:** +40 and +60 ms collapse instead (0.04 to 0.21), uniformly over the 20 minutes (5-minute bins at +40 ms:
+  0.06, 0.10, 0.06, 0.00). In the +60 ms run the first phone's control link dropped for 49 s; playback carried on.
+- So the commanded delay does not predict failure. The working guess: the actual arrival gap is the commanded delay
+  plus a start jitter of unknown size, and some band of actual gaps breaks decoding.
+
+### Evening (2026-12-07): measured arrival gaps, exploratory
+To measure the actual gap, two copies of the cut set carry a 0.3 s log sweep (300 to 6000 Hz) 0.5 s before the
+first clip and 0.5 s after the last: rising in the copy phone 1 plays, falling in phone 2's. A whitened matched
+filter (`phone_lab/chirp_offsets.py`) finds each sweep's arrival at each microphone, at the start and the end of the
+run (peaks 20 to 37 standard deviations above the background; both microphones agree on the start gap within 5 ms).
+Gap = phone 2's arrival minus phone 1's.
+
+| commanded | measured gap, start (laptop / second computer) | gap, end (laptop) | laptop mic | second computer |
+|---|---|---|---|---|
+| +0 ms | +5 / +1 ms | +11 ms | 0.514 | 0.583 |
+| +50 ms | -179 / -181 ms | -172 ms | 0.389 | 0.514 |
+| +60 ms | -44 / -43 ms | -37 ms | **0.250** | **0.181** |
+| +30 ms | -78 / -83 ms | -72 ms | **0.056** | **0.208** |
+
+Singles the same evening: phone 2 alone 0.444 (laptop), 0.556 (second computer), 0.556 (phone 1's microphone).
+A +25 ms run without markers: 0.417 / 0.389. A +20 ms marked run was stopped after 13.5 minutes (phone 1 left);
+its start gap was +149 ms. The rest of the planned order was not run.
+- **The commanded delay does not set the gap.** Start jitter spans at least -230 to +130 ms around the commanded
+  value, far more than the delays swept. The morning and afternoon tables therefore cannot be read by delay.
+- **Failure follows the measured gap.** Gaps of -44 and -78 ms: -0.30 [-0.38, -0.22] against gaps of +5 and
+  -179 ms (laptop; second computer -0.35 [-0.44, -0.26]). Against the mean of the two single-phone runs: -78 ms
+  -0.41 [-0.51, -0.31], -44 ms -0.22 [-0.31, -0.13], +5 ms +0.05 [-0.03, +0.13], -179 ms -0.08 [-0.17, +0.01].
+- **Drift within a run is small:** +6 to +7 ms over 20 minutes on the laptop microphone in all four runs (the second
+  computer's end readings scatter more, -31 to +9 ms).
+- Four runs with measured gaps; the band of harmful gaps (somewhere between about 40 and 180 ms) is not mapped.
+
+### Controlled gaps (2026-12-09), in progress
+Phone start jitter cannot be removed, so two follow-ups set the gap exactly:
+- **Room, one loudspeaker:** phone 2 plays copies of the cut set mixed with their own copy delayed by 0, 20, 40, 60,
+  80, 120 or 180 ms (`x(t) + x(t - gap)`, divided by sqrt 2), plus the plain set; four rounds in shuffled orders.
+  This is one source with a perfect echo, harsher than two loudspeakers in different places.
+- **Offline, two real loudspeakers:** the two phones' single-phone recordings (same microphone, same cut set) are
+  added at a chosen gap before decoding (`real_ota.py score --mix_with ... --mix_delays_ms ...`), at 25 gaps from
+  -90 to +300 ms; also each recording added to itself, to compare with the room echo sets. Noise is counted twice.

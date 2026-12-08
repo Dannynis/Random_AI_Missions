@@ -228,11 +228,19 @@ def score(a):
         s2, q2, _ = align(r2, pl, items, L)
         R.say(extra, "alignment corr median", float(np.median(q2)))
         recs.append((r2, s2))
-    res = {"tag": a.tag, "seed": man["seed"], "n_streams": man["n"], "gains": man["gains"],
-           "align_corr_median": float(np.median(q)), "align_corr_min": float(q.min()),
-           "rec_rms_db": float(20 * np.log10(np.sqrt(np.mean(rec ** 2)) + 1e-12)),
-           "rec_clipped_frac": float(np.mean(np.abs(rec) > 0.999)), "rows": []}
-    R.say("alignment corr median", res["align_corr_median"], "min", res["align_corr_min"])
+    mix = {"tau": None}
+    if a.mix_with:                                        # a second recording of the same playlist, added at a set gap
+        _, r3 = wf.read(os.path.join(d, a.mix_with))
+        r3 = r3.astype(np.float32) / (32767 if r3.dtype == np.int16 else 1)
+        r3 = r3.mean(1) if r3.ndim > 1 else r3
+        s3, q3, _ = align(r3, pl, items, L)
+        R.say(a.mix_with, "alignment corr median", float(np.median(q3)))
+        mix.update(rec=r3, starts=s3)
+    res0 = {"tag": a.tag, "seed": man["seed"], "n_streams": man["n"], "gains": man["gains"],
+            "align_corr_median": float(np.median(q)), "align_corr_min": float(q.min()),
+            "rec_rms_db": float(20 * np.log10(np.sqrt(np.mean(rec ** 2)) + 1e-12)),
+            "rec_clipped_frac": float(np.mean(np.abs(rec) > 0.999)), "rows": []}
+    R.say("alignment corr median", res0["align_corr_median"], "min", res0["align_corr_min"])
     n = R.REC_S * wmx.SR
     B = man["n"]
 
@@ -253,11 +261,15 @@ def score(a):
         in time: the window is exactly one payload cycle, so the chunk grid and the payload phase continue across the
         joins and the unchanged decoder pools the microphones' soft evidence as if it had listened longer."""
         ys, ok = [], np.ones(B, bool)
-        for rec_k, starts_k in recs:
+        for k_rec, (rec_k, starts_k) in enumerate(recs):
             y = np.zeros((B, n), np.float32); ok_k = np.zeros(B, bool)
-            for it, s in zip(items, starts_k):
+            for i, (it, s) in enumerate(zip(items, starts_k)):
                 if it["method"] == method and it["target"] == target and s >= 0:
                     b = it["stream"]; w = rec_k[s + t0[b]: s + t0[b] + n]
+                    if k_rec == 0 and mix["tau"] is not None:   # second source: same clip, arriving tau later
+                        s3 = mix["starts"][i] + t0[b] - int(round(mix["tau"] * wmx.SR / 1000))
+                        w2 = mix["rec"][s3: s3 + n] if mix["starts"][i] >= 0 and s3 >= 0 else np.zeros(0)
+                        w = w + a.mix_gain * w2 if len(w2) == n else np.zeros(0)
                     if len(w) == n:
                         y[b] = w; ok_k[b] = True
             ys.append(wmx.normalize(torch.from_numpy(y), 0.0))  # blind level normalisation of each window
@@ -284,46 +296,51 @@ def score(a):
                 adapt_ours(c, a, o.name)
                 extra.append(c)
         objs += extra
-    for m in objs:
-        sname = getattr(m, "src_name", m.name.split("_adapt")[0])
-        for p in ([] if a.skip_plain else [None]) + list(a.post):
-            cond = "real" if p is None else f"real+{p}"
-            yn, okn = windows("unmarked", "-", p)
-            if isinstance(m, R.AudioSealM):             # oracle rule: host sample 0 sits at -t0 in each window
-                m.oracle_shift = (-t0.astype(int)) % m.PERIOD
-            dn = m.decode(yn, truth)
-            for tgt in sorted({g["target"] for g in man["gains"] if g["method"] == sname}):
-                yp, okp = windows(sname, tgt, p)
-                t1 = time.time()
-                dp = m.decode(yp, truth)
-                k = getattr(m, "k_info", 16); im = R.info_for(info, k)
-                if hasattr(m, "slot_stats"):
-                    ss = m.slot_stats(yp[torch.from_numpy(okp)], R.ws.Truth(f0=np.asarray(truth.f0)[okp], phase=np.asarray(truth.phase)[okp]),
-                                      info[okp])
-                    res.setdefault("slots", []).append({"method": m.name, "target": tgt, "condition": cond, **ss})
-                    R.say(f"{m.name}/{tgt} {cond} slots:", {x: round(v, 4) for x, v in ss.items()})
-                for rule in dp:
-                    ip, op, sp_ = dp[rule]; _, on, sn = dn[rule]
-                    correct = (ip[:, :k] == im).all(1)
-                    use = okp & okn
-                    row = {"method": m.name, "target": tgt, "condition": cond, "rule": rule, "n": int(use.sum()),
-                           "k_info": k, "ber": float((ip[use, :k] != im[use]).mean()),
-                           "raw_success": float((correct & op)[use].mean()), "raw_false_alarm": float(on[use].mean()),
-                           "success_speech": float((correct & op)[use & (src == 0)].mean()),
-                           "success_music": float((correct & op)[use & (src == 1)].mean()),
-                           "auc": R.auc(np.where(op, sp_, -1e9)[use], np.where(on, sn, -1e9)[use]),
-                           "fa1": R.two_fold(correct[use], op[use], sp_[use], on[use], sn[use], 0.01),
-                           "fa0": R.two_fold(correct[use], op[use], sp_[use], on[use], sn[use], 0.0),
-                           "per_rec": {"correct": correct.astype(int).tolist(), "out_pos": op.astype(int).tolist(),
-                                       "score_pos": np.round(np.nan_to_num(sp_, neginf=-1e9), 4).tolist(),
-                                       "out_neg": on.astype(int).tolist(),
-                                       "score_neg": np.round(np.nan_to_num(sn, neginf=-1e9), 4).tolist()},
-                           "sec": time.time() - t1}
-                    res["rows"].append(row)
-                    R.say(f"{m.name}/{tgt} {cond} {rule}: raw={row['raw_success']:.3f} fa1={row['fa1']['success']:.3f} "
-                          f"FA={row['raw_false_alarm']:.3f} ber={row['ber']:.3f} n={row['n']}")
-            R.dump(res, os.path.join(R.OUT, f"real_{a.tag}{a.out_suffix}.json"))
-    R.dump(res, os.path.join(R.OUT, f"real_{a.tag}{a.out_suffix}.json"))
+    for tau in (a.mix_delays_ms or [None]):           # one metrics file per gap when mixing
+        mix["tau"] = tau
+        res = json.loads(json.dumps(res0)); suffix = a.out_suffix
+        if tau is not None:
+            res.update(mix_with=a.mix_with, mix_delay_ms=tau, mix_gain=a.mix_gain); suffix += f"_mix{tau:g}"
+        for m in objs:
+            sname = getattr(m, "src_name", m.name.split("_adapt")[0])
+            for p in ([] if a.skip_plain else [None]) + list(a.post):
+                cond = "real" if p is None else f"real+{p}"
+                yn, okn = windows("unmarked", "-", p)
+                if isinstance(m, R.AudioSealM):             # oracle rule: host sample 0 sits at -t0 in each window
+                    m.oracle_shift = (-t0.astype(int)) % m.PERIOD
+                dn = m.decode(yn, truth)
+                for tgt in sorted({g["target"] for g in man["gains"] if g["method"] == sname}):
+                    yp, okp = windows(sname, tgt, p)
+                    t1 = time.time()
+                    dp = m.decode(yp, truth)
+                    k = getattr(m, "k_info", 16); im = R.info_for(info, k)
+                    if hasattr(m, "slot_stats"):
+                        ss = m.slot_stats(yp[torch.from_numpy(okp)], R.ws.Truth(f0=np.asarray(truth.f0)[okp], phase=np.asarray(truth.phase)[okp]),
+                                          info[okp])
+                        res.setdefault("slots", []).append({"method": m.name, "target": tgt, "condition": cond, **ss})
+                        R.say(f"{m.name}/{tgt} {cond} slots:", {x: round(v, 4) for x, v in ss.items()})
+                    for rule in dp:
+                        ip, op, sp_ = dp[rule]; _, on, sn = dn[rule]
+                        correct = (ip[:, :k] == im).all(1)
+                        use = okp & okn
+                        row = {"method": m.name, "target": tgt, "condition": cond, "rule": rule, "n": int(use.sum()),
+                               "k_info": k, "ber": float((ip[use, :k] != im[use]).mean()),
+                               "raw_success": float((correct & op)[use].mean()), "raw_false_alarm": float(on[use].mean()),
+                               "success_speech": float((correct & op)[use & (src == 0)].mean()),
+                               "success_music": float((correct & op)[use & (src == 1)].mean()),
+                               "auc": R.auc(np.where(op, sp_, -1e9)[use], np.where(on, sn, -1e9)[use]),
+                               "fa1": R.two_fold(correct[use], op[use], sp_[use], on[use], sn[use], 0.01),
+                               "fa0": R.two_fold(correct[use], op[use], sp_[use], on[use], sn[use], 0.0),
+                               "per_rec": {"correct": correct.astype(int).tolist(), "out_pos": op.astype(int).tolist(),
+                                           "score_pos": np.round(np.nan_to_num(sp_, neginf=-1e9), 4).tolist(),
+                                           "out_neg": on.astype(int).tolist(),
+                                           "score_neg": np.round(np.nan_to_num(sn, neginf=-1e9), 4).tolist()},
+                               "sec": time.time() - t1}
+                        res["rows"].append(row)
+                        R.say(f"{m.name}/{tgt} {cond} {rule}: raw={row['raw_success']:.3f} fa1={row['fa1']['success']:.3f} "
+                              f"FA={row['raw_false_alarm']:.3f} ber={row['ber']:.3f} n={row['n']}")
+                R.dump(res, os.path.join(R.OUT, f"real_{a.tag}{suffix}.json"))
+        R.dump(res, os.path.join(R.OUT, f"real_{a.tag}{suffix}.json"))
 
 
 def main():
@@ -344,6 +361,10 @@ def main():
     ap.add_argument("--recording", default="recording.wav")
     ap.add_argument("--also", nargs="*", default=[],
                     help="more recordings of the same playback (other microphones), pooled with --recording")
+    ap.add_argument("--mix_with", default="", help="recording of the same playlist by another loudspeaker (path from the run dir), "
+                    "added to --recording at each --mix_delays_ms; simulates two loudspeakers at that arrival gap")
+    ap.add_argument("--mix_delays_ms", type=float, nargs="*", default=[])
+    ap.add_argument("--mix_gain", type=float, default=1.0)
     ap.add_argument("--adapt", default="", help="TAG[:recording] of another playlist in the same room / mic")
     ap.add_argument("--adapt_mode", default="cal", choices=["cal", "head"])
     ap.add_argument("--adapt_steps", type=int, default=300)

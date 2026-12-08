@@ -257,10 +257,11 @@ why single-phone success is near 0.5 and not at the ceiling.
 ## Follow-up (2026-12-07): delay between two phone loudspeakers (exploratory): one delay, +30 ms, breaks decoding
 
 Two phones of one model play the same 20-minute cut of the reallocation set (12 clips per condition, 72 marked clips
-per run), one with a deliberate extra start delay; the laptop's raw microphone and a third phone (fixed capture)
-record. Pooled success, CRC accepted at list size 1, 1 % false-alarm rule:
+per run), one with a deliberate extra start delay; the laptop's raw microphone and a second computer's browser
+microphone record (an earlier version of this section called it a third phone). Pooled success, CRC accepted at
+list size 1, 1 % false-alarm rule:
 
-| run | laptop mic | phone mic |
+| run | laptop mic | second computer |
 |---|---|---|
 | phone 1 alone | 0.431 | 0.375 |
 | phone 2 alone | 0.500 | 0.472 |
@@ -270,13 +271,22 @@ record. Pooled success, CRC accepted at list size 1, 1 % false-alarm rule:
 | both, +100 ms | 0.556 | 0.597 |
 | both, +300 ms | 0.472 | 0.389 |
 
-- +30 ms against the single phones: -0.34 [-0.44, -0.24] (laptop), -0.22 [-0.31, -0.12] (phone); plain-mark bit
-  error rate 0.46 against 0.08 to 0.14 at the other settings.
-- The other four delays together: +0.05 over the single phones on both microphones (laptop [-0.01, +0.12], phone
-  [+0.00, +0.11]). Simulation had +100 ms as the harmful delay and +30 ms as mild; the room shows the reverse.
-- Phone microphones with the direct track capture score like the laptop microphone (0.51 to 0.56 against 0.43 to
-  0.50 on the same runs), so phone recordings are usable from here on.
+- +30 ms against the single phones: -0.34 [-0.44, -0.24] (laptop), -0.22 [-0.31, -0.12] (second computer);
+  plain-mark bit error rate 0.46 against 0.08 to 0.14 at the other settings.
+- The other four delays together: +0.05 over the single phones on both microphones (laptop [-0.01, +0.12], second
+  computer [+0.00, +0.11]).
+- Phone microphones with the direct track capture score like the laptop microphone (the idle phone during the
+  single-phone runs: 0.51 to 0.56 against 0.43 to 0.50 on the same runs), so phone recordings are usable from here on.
 
-Limits: one room, one layout, one run per delay, 12 clips per condition; the real offset between the phones
-includes network start jitter and could not be measured from the recordings (the two arrivals are too weak at the
-microphones to separate). The +30 ms dip needs a repeat before it is read as a property of the mark.
+**Update (2026-12-07 afternoon and evening): the commanded delay is not the gap, and failure follows the measured
+gap.** A pre-stated repeat of +30 ms failed (T1 FAIL: +0.000 [-0.069, +0.069] against phone-alone and +0 ms on the
+laptop), while +40 and +60 ms collapsed (0.04 to 0.21). Sweep markers added to the start and end of each phone's copy
+then measured the actual arrival gap (both microphones agree within 5 ms): the phones' start jitter spans at least
+-230 to +130 ms, swamping the commanded delays. Measured gaps of -44 and -78 ms gave 0.25 and 0.06 (laptop), gaps of
++5 and -179 ms gave 0.51 and 0.39; paired, the two bad gaps are -0.30 [-0.38, -0.22] below the two good ones
+(second computer -0.35 [-0.44, -0.26]). Gap drift within a 20-minute run is about 6 ms. So some band of arrival gaps
+between roughly 40 and 180 ms breaks decoding; the morning and afternoon tables cannot be read by commanded delay.
+Mapping that band with exact gaps (one loudspeaker playing a premixed echo, and two real single-phone recordings
+added offline) is in progress; details in the experiment README.
+
+Limits: one room, one layout, four runs with measured gaps, 12 clips per condition.
