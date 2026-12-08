@@ -9,7 +9,8 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      architecture, random init) | lr5e6 (fine-tuned at a 10x lower backbone lr) | top2 / top4 (only the last 2 / 4
      encoder blocks fine-tuned; the last three modes were added for E3); E2_ARMS = comma list of arms (default all
      five); E2_TINY=1 for a smoke-scale run; E2_AST = backbone checkpoint name. E1_SCENE_SEED_OFFSET draws a
-     different scene set (default 0 = the E1 scenes).
+     different scene set (default 0 = the E1 scenes). E2_BACKBONE = ast (default) | cnn14 (PANNs CNN14, 16 kHz
+     AudioSet checkpoint, read from $HF_HOME/lab_data/panns/cnn14_16k_state.pt; modes ft / frozen / top2; added for E4).
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -42,6 +43,9 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
 assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4")
+BACKBONE = os.environ.get("E2_BACKBONE", "ast")
+assert BACKBONE in ("ast", "cnn14")
+assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
 TOPK = {"top2": 2, "top4": 4}.get(MODE)   # fine-tune only the last k encoder blocks (+ final norm)
 AST = os.environ.get("E2_AST", "MIT/ast-finetuned-audioset-10-10-0.4593")
 ARMS = os.environ.get("E2_ARMS", "gwrp995_gate,gwrp995,gwrp99_gate,gwrp99,strong").split(",")
@@ -68,6 +72,23 @@ def fb_path(s):
     return CK / f"fbank_{s}.npy"
 
 
+def cnn14_state():
+    return torch.load(Path(os.environ["HF_HOME"]) / "lab_data" / "panns" / "cnn14_16k_state.pt", map_location="cpu",
+                      weights_only=True)
+
+
+def cnn14_logmel(wave: np.ndarray) -> np.ndarray:
+    """CNN14's own front end (512-pt Hann STFT, 10 ms hop, the checkpoint's 64-bin mel matrix, 10 log10). -> (N, T, 64)"""
+    melw = cnn14_state()["logmel_extractor.melW"].float()
+    win = torch.hann_window(512)
+    out = []
+    for i in range(0, len(wave), 256):
+        w = torch.from_numpy(np.asarray(wave[i:i + 256], dtype=np.float32))
+        p = torch.stft(w, 512, 160, 512, win, center=True, pad_mode="reflect", return_complex=True).abs() ** 2
+        out.append((10 * torch.log10(torch.clamp(p.transpose(1, 2) @ melw, min=1e-10))).numpy().astype(np.float16))
+    return np.concatenate(out)
+
+
 def fbank(wave: np.ndarray) -> np.ndarray:
     """The backbone's front end (Kaldi-style 128-bin log filterbank, 10 ms hop), per scene. -> (N, frames, 128)"""
     import torchaudio.compliance.kaldi as kaldi
@@ -87,7 +108,7 @@ def build():
             continue
         t0 = time.time()
         d, wave = sc.build_split(s, n, with_wave=True)
-        fb = fbank(wave)
+        fb = cnn14_logmel(wave) if BACKBONE == "cnn14" else fbank(wave)
         tmp = CK / f"fbank_{s}.tmp.npy"
         np.save(tmp, fb)
         tmp.rename(fb_path(s))
@@ -152,6 +173,75 @@ class ASTSeg(nn.Module):
         return self.dec(torch.cat([g, self.stem(x)], 1))
 
 
+class _ConvBlock(nn.Module):
+    def __init__(self, cin, cout):
+        super().__init__()
+        self.conv1 = nn.Conv2d(cin, cout, 3, padding=1, bias=False)
+        self.conv2 = nn.Conv2d(cout, cout, 3, padding=1, bias=False)
+        self.bn1, self.bn2 = nn.BatchNorm2d(cout), nn.BatchNorm2d(cout)
+
+    def forward(self, x, pool):
+        x = F.relu(self.bn2(self.conv2(F.relu(self.bn1(self.conv1(x))))))
+        return F.avg_pool2d(x, pool) if pool != (1, 1) else x
+
+
+class CNN14Trunk(nn.Module):
+    """PANNs CNN14 conv trunk (no dropout, no classifier). Returns block-4 features (512 ch, time/8, freq/8) with
+    block-6 features (2048 ch, time/32, freq/32) upsampled onto that grid: (B, 2560, time/8, 8)."""
+
+    CH = (64, 128, 256, 512, 1024, 2048)
+
+    def __init__(self, pretrained: bool):
+        super().__init__()
+        self.bn0 = nn.BatchNorm2d(64)
+        cin = 1
+        for i, c in enumerate(self.CH, 1):
+            setattr(self, f"conv_block{i}", _ConvBlock(cin, c))
+            cin = c
+        if pretrained:
+            st = {k: v for k, v in cnn14_state().items() if k.startswith(("bn0.", "conv_block"))}
+            self.load_state_dict(st, strict=True)
+
+    def train(self, mode=True):   # blocks without trainable weights keep their BN statistics fixed
+        super().train(mode)
+        for m in [self.bn0] + [getattr(self, f"conv_block{i}") for i in range(1, 7)]:
+            if not any(p.requires_grad for p in m.parameters()):
+                m.eval()
+        return self
+
+    def forward(self, fb):
+        x = self.bn0(fb[:, None].transpose(1, 3)).transpose(1, 3)          # BN over mel bins, as in CNN14
+        for i in range(1, 5):
+            x = getattr(self, f"conv_block{i}")(x, (2, 2))
+        b4 = x
+        x = self.conv_block6(self.conv_block5(x, (2, 2)), (1, 1))
+        return torch.cat([b4, F.interpolate(x, size=b4.shape[-2:], mode="bilinear", align_corners=False)], 1)
+
+
+class CNN14Seg(ASTSeg):
+    """ASTSeg with the transformer replaced by the CNN14 trunk; same projection, stem and decoder. (The backbone
+    keeps the attribute name `ast` so that parameter grouping and frozen checkpointing are shared.)"""
+
+    def __init__(self, n_classes: int, mode: str):
+        nn.Module.__init__(self)
+        self.ast = CNN14Trunk(pretrained=True)
+        self.frozen = mode == "frozen"
+        if self.frozen:
+            self.ast.requires_grad_(False)
+        if TOPK:
+            self.ast.requires_grad_(False)
+            for i in range(7 - TOPK, 7):
+                getattr(self.ast, f"conv_block{i}").requires_grad_(True)
+        self.proj = nn.Conv2d(2560, 128, 1)
+        self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())
+        self.dec = nn.Sequential(nn.Conv2d(160, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, n_classes, 1))
+
+    def tokens(self, fb):
+        return self.ast(fb)
+
+
 class E2SED(tp.WeakSED):
     """tp.WeakSED with the U-Net replaced by ASTSeg. Gate, pooling and loss are inherited unchanged."""
 
@@ -159,7 +249,7 @@ class E2SED(tp.WeakSED):
         nn.Module.__init__(self)
         self.arm, self.spec = arm, tp.ARMS[arm]
         assert self.spec["pool"] in ("gwrp", "strong")
-        self.net = ASTSeg(n_classes, mode)
+        self.net = (CNN14Seg if BACKBONE == "cnn14" else ASTSeg)(n_classes, mode)
         self.gate_db = gate_db
 
     def forward(self, x, fb):
@@ -172,6 +262,8 @@ class E2SED(tp.WeakSED):
 
 
 def fb_norm(fb, fmu):
+    if BACKBONE == "cnn14":   # CNN14's bn0 normalises its own log-mel input
+        return fb.float()
     return (fb.float() - fmu) / (2 * FB_STD)
 
 
@@ -329,7 +421,7 @@ def collect():
             per_class[a] = {c: float(np.mean([x[c]["iou"] for x in v])) for c in v[0]}
     per_seed = {f"{a}|{k}": {m: rs[(a, k)]["test"][m] for m in ("iou", "clip_map", "tf_disc_auc")}
                 for a in arms for k in SEEDS if (a, k) in rs}
-    summ = dict(mode=MODE, backbone=AST, arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+    summ = dict(mode=MODE, backbone=AST if BACKBONE == "ast" else "panns_cnn14_16k", arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],
