@@ -74,8 +74,11 @@ The A1 room session's short scoring jobs and the owner's jobs were left alone.
   symmetrically to 0.21 to 0.28 around 50 to 60 ms, like the room echo sets (0.24 at 60 ms).
 - Window shifts (`real_ota.py score --shift_ms`, new) change nothing: the decoder finds sync itself. The guess that the
   scorer locked onto the wrong phone is ruled out.
-- Room: a louder third phone now plays the second copy. Phone 2 ahead by 69 ms: 0.18 / 0.08; by 133 ms: 0.51 / 0.43.
-  Every collapse so far has phone 2 arriving first. The remaining rounds give both orders.
+- Room, 00:03 to 20:22 (stopped by request in round 3 of 4; 55 runs, four disturbed ones from 10:56 to 12:40 left
+  out): phone 2 + a louder third phone, phone 2 ahead by 43 to 80 ms: 0.20 / 0.13 against 0.56 / 0.50 at 134 to 317 ms
+  (paired -0.36 [-0.44, -0.27], laptop) and 0.60 / 0.47 with the third phone ahead by 67 to 152 ms. One phone with a
+  premixed exact echo of 20 to 180 ms: 0.23 to 0.31 at every delay, against 0.50 at 0 ms. Open: whether the cause is
+  phone 2 or a weaker early copy (here they coincide).
 
 ## 2026-12-08: E3 closed (P1-P4 PASS): freeze the backbone for weak-label T-F masks; E4 (CNN backbone) launched
 

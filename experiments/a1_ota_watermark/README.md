@@ -334,7 +334,7 @@ its start gap was +149 ms. The rest of the planned order was not run.
   computer's end readings scatter more, -31 to +9 ms).
 - Four runs with measured gaps; the band of harmful gaps (somewhere between about 40 and 180 ms) is not mapped.
 
-### Controlled gaps (2026-12-09), in progress
+### Controlled gaps (2026-12-09)
 Phone start jitter cannot be removed, so two follow-ups set the gap exactly:
 - **Room, one loudspeaker:** phone 2 plays copies of the cut set mixed with their own copy delayed by 0, 20, 40, 60,
   80, 120 or 180 ms (`x(t) + x(t - gap)`, divided by sqrt 2), plus the plain set; four rounds in shuffled orders.
@@ -362,16 +362,36 @@ phone 1's; negative means phone 2 is earlier. Afternoon single-phone recordings,
   a window that starts anywhere in a continuously marked stream and finds sync itself, so a window shift cannot
   matter. The two phones' recordings are also equally loud (within 0.4 dB) and equally strong in the sweep markers.
 
-**Room (night of 2026-12-08 to 09), first rounds.** Phone 2 alone: plain set 0.44 (laptop) / 0.50 (second computer);
-premixed echo at 0 ms 0.51 / 0.54, at 60 ms 0.24 / 0.28, at 120 ms 0.32 / 0.32, close to the self-added offline mixes.
-Phone 1 is offline; a louder phone 3 (sweep peaks about twice phone 2's) now plays the second copy. Phone 3 alone:
-0.61 / 0.51. Phone 2 + phone 3 with measured gaps:
+**Room, 2026-12-09 00:03 to 20:22 (stopped by request in round 3 of 4).** 55 complete runs of 20 minutes; phone 1 is
+offline, so a louder phone 3 (sweep peaks about twice phone 2's at both microphones) plays the second copy. Four runs
+from 10:56 to 12:40 are left out as disturbed: the plain set, phone 3 alone and the 60 ms echo set fell to 0.03 to
+0.14 there against 0.24 to 0.61 at every other time, with normal recording levels; the cause is unknown. Mean
+success, laptop microphone / second computer:
 
-| measured gap (phone 3 minus phone 2) | laptop mic | second computer |
+| one loudspeaker (phone 2 unless noted) | runs | success |
 |---|---|---|
-| +69 ms (phone 2 ahead) | **0.181** | **0.083** |
-| +133 ms (phone 2 ahead) | 0.514 | 0.431 |
+| plain set | 3 | 0.46 / 0.50 |
+| phone 3 alone | 3 | 0.61 / 0.49 |
+| premixed echo, 0 ms | 3 | 0.50 / 0.48 |
+| premixed echo, 20 / 40 / 60 / 80 ms | 4 / 3 / 3 / 2 | 0.31 / 0.29 / 0.24 / 0.23 (second computer 0.36 / 0.29 / 0.24 / 0.26) |
+| premixed echo, 120 / 180 ms | 3 / 3 | 0.30 / 0.30 (0.31 / 0.31) |
 
-- So far every collapse, in the room and offline, has phone 2's copy arriving 30 to 120 ms ahead of the other
-  phone's. Copies arriving later, or exact copies, cost much less. Whether this is phone 2 specifically or any early
-  copy is open: the remaining room rounds give phone 2 + phone 3 gaps of both signs.
+| phone 2 + phone 3, measured gap (phone 3 minus phone 2) | runs | success |
+|---|---|---|
+| phone 3 ahead by 67 to 152 ms | 4 | 0.60 / 0.47 |
+| phone 2 ahead by 17 to 28 ms | 4 | 0.47 / 0.28 |
+| **phone 2 ahead by 43 to 80 ms** | 4 | **0.20 / 0.13** |
+| phone 2 ahead by 102 to 107 ms | 3 | 0.39 / 0.34 |
+| phone 2 ahead by 134 to 317 ms | 9 | 0.56 / 0.50 |
+
+Paired over the same 72 clips per microphone: phone 2 ahead by 43 to 80 ms against 134 to 317 ms -0.36 [-0.44,
+-0.27] (second computer -0.37 [-0.44, -0.29]); against phone 3 ahead -0.40 [-0.49, -0.31] (-0.33 [-0.42, -0.25]).
+Phone 3 ahead against the far gaps: +0.04 [+0.00, +0.09] (-0.03 [-0.10, +0.03]).
+- **The harm is one-sided.** Two loudspeakers in different places cost nothing when the louder phone's copy comes
+  first, even at a 67 ms lead, and collapse when the quieter phone's copy leads by 40 to 80 ms. Recovery is partial
+  by 100 ms and complete from 130 ms.
+- **An exact echo is milder and symmetric.** One loudspeaker playing its own copy delayed 20 to 180 ms loses about 0.2
+  at every delay (0.23 to 0.31) and never collapses, as in the offline self-mixes.
+- **Open:** in this pair the earlier copy is both phone 2 and the quieter copy. With phones 1 and 2 (equal level)
+  the collapse also needed phone 2 first. Telling "phone 2" from "a weaker early copy" needs phone 3 against phone 1,
+  or phone 2 turned up. The two-loudspeaker gaps cannot be set: start jitter spreads them over -150 to +320 ms.
