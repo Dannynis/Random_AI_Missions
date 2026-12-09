@@ -46,6 +46,7 @@ The parameter counts are unequal, against the hypothesis: `mlp` moves twice as m
   any movement of the residual stream breaks locality, and attention routing is not the sole cause. M2 fails
   because both are high: the damage needs both sublayers to move together.
 - **Descriptive:** frozen − attn and frozen − mlp, strong labels per mode, mask mass in ground truth, clip mAP.
+  A third run repeats `attn` and `mlp` on E3's second fresh scene set (offset 200, frozen anchor only).
 
 ## Running
 

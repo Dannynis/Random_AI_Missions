@@ -2,6 +2,55 @@
 
 Newest entry first.
 
+## 2026-12-09 (daily orchestrator): E4 closed (C1-C3 FAIL): the fine-tuning damage is transformer-specific; E5 launched
+
+Start state: none of my jobs were running or queued. The three E4 runs had finished overnight (3.7 to 4.8 h each).
+The A1 room session's short scoring jobs and the owner's jobs were left alone.
+
+### Verdicts settled this session
+- **E4 CNN14 backbone for the weak-label T-F bench: C1 FAIL, C2 FAIL, C3 FAIL.** Report
+  `reports/2026-12-09-e4-tfsed-cnn` with one figure. 5 seeds per configuration.
+  - C1: frozen CNN14 beats the energy mask by only +0.013 IoU (5/5 positive, below the +0.03 bar).
+  - C2/C3: frozen − fine-tuned = −0.006 on both scene sets, 0/5 seeds. Fine-tuning slightly *helps* the CNN, while it
+    costs AST −0.064. By the pre-stated reading (C1 failed), this is descriptive, but the sign is consistent on every
+    seed.
+  - Reading: the E3 damage is specific to the transformer. This fits the token-mixing explanation. CNN14's frozen
+    features localise worse than AST's (0.201 against 0.234), so frozen AST stays the best weak-label mask.
+  - CNN mask mass in GT also drops when fine-tuned (0.64 → 0.55), but IoU does not fall; for AST it drops 0.73 → 0.35.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-09-difflogic-soft-st-anneal`:** soft → straight-through anneal for logic-gate nets on
+  MNIST (+0.5 pts at depth 4, −0.6 at depth 12). It belongs to B2, which the prior-work check found crowded. Not a
+  strong-GPU candidate.
+
+### Launched this session
+- **E5 (`experiments/e5_tfsed_sublayer`), new.** Which AST sublayer carries the damage? The bench gained the modes
+  `E2_MODE=attn` (only self-attention + its pre-norm train in all 12 blocks) and `mlp` (only the MLP + its
+  pre-norm).
+  - Pre-stated: M1 mlp − ft ≥ +0.03 (≥ 4/5) on the E2 scenes; M2 mlp − attn ≥ +0.03 (≥ 4/5); M3 = M2 on the fresh
+    set. Note that `mlp` moves twice as many weights as `attn`, which works against the hypothesis.
+  - Runs: `attn@0 attn@100` and `mlp@0 mlp@100` (one strong GPU each). A descriptive `attn@200 mlp@200` runs on the
+    small tier. Tiny runs passed for both modes.
+  - Prior work: attention-only fine-tuning is known to suffice for ViT classification (arXiv 2203.09795), and attention transfer
+    (arXiv 2411.09702) is related. No attention-vs-MLP comparison for weakly supervised localisation was found.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E5 attn, E5 mlp; both waiting for a GPU at session end);
+  small = 1 (E5 offset 200, running, probably 10+ h on the small GPU).
+- **Check next:**
+  1. Sync, then run `e5_report.py` with the four AST anchors (the command is in `QUEUE.md`). Score M1-M3 and write
+     `reports/<date>-e5-tfsed-sublayer`.
+  2. If M2 passes: a natural next probe is attention distance / attention-map entropy over fine-tuning epochs, or
+     fine-tuning attention under a locality constraint. If M2 fails with both low: test a norm-only / bias-only
+     fine-tune (smallest possible movement) to find a safe adaptation.
+- **Needs the owner:**
+  - The TF-SED line now has E3 (positive) + E4 (contrast across architectures). Decide whether to aim it at a short
+    paper. If yes, the next runs should add a second dataset (real annotated scenes, e.g. a strongly labelled
+    SED set) rather than more mechanism probes.
+  - A1: the listening test.
+- **Known problems:** two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-09: A1 two-loudspeaker delay: the commanded delay is not the arrival gap; failure follows the measured gap
 
 ### Verdicts settled this session
