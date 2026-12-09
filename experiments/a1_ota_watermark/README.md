@@ -342,3 +342,36 @@ Phone start jitter cannot be removed, so two follow-ups set the gap exactly:
 - **Offline, two real loudspeakers:** the two phones' single-phone recordings (same microphone, same cut set) are
   added at a chosen gap before decoding (`real_ota.py score --mix_with ... --mix_delays_ms ...`), at 25 gaps from
   -90 to +300 ms; also each recording added to itself, to compare with the room echo sets. Noise is counted twice.
+
+**Offline mixes (laptop microphone; second computer in brackets).** Gap = when phone 2's copy arrives relative to
+phone 1's; negative means phone 2 is earlier. Afternoon single-phone recordings, phone 1's as the base
+(the morning pair gives the same shape):
+
+| gap (ms) | -250 | -180 | -120 | -105 | -75 | -60 | -45 | -30 | -20 | -10 | 0 | +30 | +60 | +120 | +300 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| success | 0.40 | 0.42 | 0.28 | 0.21 | **0.06** | **0.03** | **0.08** | 0.17 | 0.32 | 0.43 | 0.47 | 0.39 | 0.42 | 0.36 | 0.42 |
+| (second computer) | (0.43) | (0.38) | (0.14) | (0.11) | (0.19) | (0.28) | (0.38) | (0.44) | (0.46) | (0.44) | (0.47) | (0.31) | (0.28) | (0.35) | (0.32) |
+
+- **Roles swapped** (phone 2's recording as the base, phone 1's added at the gap; laptop): phone 1 later by 30 / 60 /
+  90 / 120 ms gives 0.17 / **0.01** / 0.14 / 0.25, phone 1 earlier by 30 to 180 ms gives 0.33 to 0.43. The collapse
+  follows the physical order, phone 2 ahead of phone 1 by about 30 to 120 ms, not which recording is the base.
+- **Each recording added to itself** (an exact copy, so symmetric by construction): 0.44 / 0.49 at gap 0, a broad dip
+  to 0.21 to 0.39 for gaps of 5 to 300 ms in either direction, deepest (0.21 to 0.28) around 50 to 60 ms. No collapse.
+- **The window position is not the mechanism.** Re-scoring the four marked evening runs with every listening window
+  moved by -200 to +20 ms changes nothing (-78 ms run: 0.03 to 0.08; +5 ms run: 0.50 to 0.53). The decoder reads
+  a window that starts anywhere in a continuously marked stream and finds sync itself, so a window shift cannot
+  matter. The two phones' recordings are also equally loud (within 0.4 dB) and equally strong in the sweep markers.
+
+**Room (night of 2026-12-08 to 09), first rounds.** Phone 2 alone: plain set 0.44 (laptop) / 0.50 (second computer);
+premixed echo at 0 ms 0.51 / 0.54, at 60 ms 0.24 / 0.28, at 120 ms 0.32 / 0.32, close to the self-added offline mixes.
+Phone 1 is offline; a louder phone 3 (sweep peaks about twice phone 2's) now plays the second copy. Phone 3 alone:
+0.61 / 0.51. Phone 2 + phone 3 with measured gaps:
+
+| measured gap (phone 3 minus phone 2) | laptop mic | second computer |
+|---|---|---|
+| +69 ms (phone 2 ahead) | **0.181** | **0.083** |
+| +133 ms (phone 2 ahead) | 0.514 | 0.431 |
+
+- So far every collapse, in the room and offline, has phone 2's copy arriving 30 to 120 ms ahead of the other
+  phone's. Copies arriving later, or exact copies, cost much less. Whether this is phone 2 specifically or any early
+  copy is open: the remaining room rounds give phone 2 + phone 3 gaps of both signs.

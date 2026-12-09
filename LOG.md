@@ -19,6 +19,15 @@ Newest entry first.
 - GPU: 6 small jobs scoring two real single-phone recordings added at 25 gaps (-90 to +300 ms), and each recording
   added to itself (`real_ota.py score --mix_with --mix_delays_ms`, new options).
 
+### Results overnight (exploratory)
+- Offline mixes reproduce the collapse only with phone 2's copy 30 to 120 ms ahead of phone 1's (0.03 to 0.08 at -45
+  to -75 ms), in both role assignments; phone 2 later costs less (0.29 to 0.46 on the laptop); a recording added to itself dips
+  symmetrically to 0.21 to 0.28 around 50 to 60 ms, like the room echo sets (0.24 at 60 ms).
+- Window shifts (`real_ota.py score --shift_ms`, new) change nothing: the decoder finds sync itself. The guess that the
+  scorer locked onto the wrong phone is ruled out.
+- Room: a louder third phone now plays the second copy. Phone 2 ahead by 69 ms: 0.18 / 0.08; by 133 ms: 0.51 / 0.43.
+  Every collapse so far has phone 2 arriving first. The remaining rounds give both orders.
+
 ## 2026-12-08: E3 closed (P1-P4 PASS): freeze the backbone for weak-label T-F masks; E4 (CNN backbone) launched
 
 Start state: no lab jobs were running or queued. The three E3 runs had finished overnight. Others' jobs were left

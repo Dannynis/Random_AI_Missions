@@ -289,4 +289,14 @@ between roughly 40 and 180 ms breaks decoding; the morning and afternoon tables 
 Mapping that band with exact gaps (one loudspeaker playing a premixed echo, and two real single-phone recordings
 added offline) is in progress; details in the experiment README.
 
+**Update (2026-12-09, in progress): the order of arrival matters.** Adding the two phones' real single-phone
+recordings offline at exact gaps reproduces the collapse only when phone 2's copy is 30 to 120 ms ahead of phone 1's
+(laptop: 0.03 to 0.08 at -45 to -75 ms, against 0.47 at 0 ms). With the roles of base and added recording swapped it
+still follows the physical order (0.01 with phone 2 ahead by 60 ms). Phone 2 later costs less (0.29 to 0.46 on the laptop), and a
+recording added to itself shows only a symmetric dip (to 0.21 to 0.28 around 50 to 60 ms), as does one loudspeaker
+playing a premixed echo in the room (0.24 at 60 ms). Moving the listening windows changes nothing (the decoder finds
+sync itself), and the two recordings are equally loud. In the room, phone 2 ahead of a louder third phone by 69 ms
+gave 0.18 / 0.08, and by 133 ms 0.51 / 0.43. Whether the effect belongs to phone 2 or to any early copy is open; the
+running room rounds test both orders.
+
 Limits: one room, one layout, four runs with measured gaps, 12 clips per condition.

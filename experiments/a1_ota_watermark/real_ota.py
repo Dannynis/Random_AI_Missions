@@ -228,7 +228,7 @@ def score(a):
         s2, q2, _ = align(r2, pl, items, L)
         R.say(extra, "alignment corr median", float(np.median(q2)))
         recs.append((r2, s2))
-    mix = {"tau": None}
+    mix = {"tau": None, "shift": 0.0}
     if a.mix_with:                                        # a second recording of the same playlist, added at a set gap
         _, r3 = wf.read(os.path.join(d, a.mix_with))
         r3 = r3.astype(np.float32) / (32767 if r3.dtype == np.int16 else 1)
@@ -265,7 +265,8 @@ def score(a):
             y = np.zeros((B, n), np.float32); ok_k = np.zeros(B, bool)
             for i, (it, s) in enumerate(zip(items, starts_k)):
                 if it["method"] == method and it["target"] == target and s >= 0:
-                    b = it["stream"]; w = rec_k[s + t0[b]: s + t0[b] + n]
+                    sh = int(round(mix["shift"] * wmx.SR / 1000)) if k_rec == 0 else 0   # --shift_ms: move the window
+                    b = it["stream"]; w = rec_k[max(0, s + t0[b] + sh): s + t0[b] + sh + n]
                     if k_rec == 0 and mix["tau"] is not None:   # second source: same clip, arriving tau later
                         s3 = mix["starts"][i] + t0[b] - int(round(mix["tau"] * wmx.SR / 1000))
                         w2 = mix["rec"][s3: s3 + n] if mix["starts"][i] >= 0 and s3 >= 0 else np.zeros(0)
@@ -296,11 +297,13 @@ def score(a):
                 adapt_ours(c, a, o.name)
                 extra.append(c)
         objs += extra
-    for tau in (a.mix_delays_ms or [None]):           # one metrics file per gap when mixing
-        mix["tau"] = tau
+    for tau, shift in [(t, s) for t in (a.mix_delays_ms or [None]) for s in (a.shift_ms or [None])]:  # one file each
+        mix["tau"] = tau; mix["shift"] = shift or 0.0
         res = json.loads(json.dumps(res0)); suffix = a.out_suffix
         if tau is not None:
             res.update(mix_with=a.mix_with, mix_delay_ms=tau, mix_gain=a.mix_gain); suffix += f"_mix{tau:g}"
+        if shift is not None:
+            res.update(shift_ms=shift); suffix += f"_shift{shift:g}"
         for m in objs:
             sname = getattr(m, "src_name", m.name.split("_adapt")[0])
             for p in ([] if a.skip_plain else [None]) + list(a.post):
@@ -365,6 +368,8 @@ def main():
                     "added to --recording at each --mix_delays_ms; simulates two loudspeakers at that arrival gap")
     ap.add_argument("--mix_delays_ms", type=float, nargs="*", default=[])
     ap.add_argument("--mix_gain", type=float, default=1.0)
+    ap.add_argument("--shift_ms", type=float, nargs="*", default=[],
+                    help="move every listening window by these offsets after alignment (negative = earlier), one file each")
     ap.add_argument("--adapt", default="", help="TAG[:recording] of another playlist in the same room / mic")
     ap.add_argument("--adapt_mode", default="cal", choices=["cal", "head"])
     ap.add_argument("--adapt_steps", type=int, default=300)
