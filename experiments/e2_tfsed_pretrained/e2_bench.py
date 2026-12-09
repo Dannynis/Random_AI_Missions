@@ -11,6 +11,8 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      five); E2_TINY=1 for a smoke-scale run; E2_AST = backbone checkpoint name. E1_SCENE_SEED_OFFSET draws a
      different scene set (default 0 = the E1 scenes). E2_BACKBONE = ast (default) | cnn14 (PANNs CNN14, 16 kHz
      AudioSet checkpoint, read from $HF_HOME/lab_data/panns/cnn14_16k_state.pt; modes ft / frozen / top2; added for E4).
+     E5 modes (AST only): attn (in every block only the self-attention sublayer and its pre-norm train) | mlp
+     (in every block only the MLP sublayer and its pre-norm train); both also train the final norm.
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -42,7 +44,7 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
-assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4")
+assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp")
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
 assert BACKBONE in ("ast", "cnn14")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
@@ -53,10 +55,10 @@ GATED = ("gwrp995_gate", "gwrp99_gate")
 SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
 N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
     dict(train=10000, val=1000, test=2000, test_gain=2000)
-EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15}[MODE]
+EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15, "attn": 15, "mlp": 15}[MODE]
 BATCH = 32
 LR_HEAD = 1e-3
-LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5}[MODE]
+LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
@@ -140,6 +142,16 @@ class ASTSeg(nn.Module):
             self.ast.embeddings.requires_grad_(False)
             for blk in self.ast.encoder.layer[:len(self.ast.encoder.layer) - TOPK]:
                 blk.requires_grad_(False)
+        if mode in ("attn", "mlp"):   # E5: one sublayer type trains in every block
+            self.ast.embeddings.requires_grad_(False)
+            for blk in self.ast.encoder.layer:
+                blk.requires_grad_(False)
+                if mode == "attn":
+                    part = (blk.attention, blk.layernorm_before)
+                else:
+                    part = (blk.intermediate, blk.output, blk.layernorm_after)
+                for m in part:
+                    m.requires_grad_(True)
         h = self.ast.config.hidden_size
         self.proj = nn.Conv2d(h, 128, 1)
         self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())

@@ -248,7 +248,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   2 trained blocks remove most of the gain. lr/10 keeps clip mAP 0.74 (frozen 0.76, ft 0.71) but mask mass in GT
   falls to 0.38 (frozen 0.73), so the loss is not only overfitting. Fine-tuning still helps strong labels (+0.045).
 
-### E4. Is the fine-tuning damage specific to transformers?  (`running` since 2026-12-08, `experiments/e4_tfsed_cnn`)
+### E4. Is the fine-tuning damage specific to transformers?  (`done` 2026-12-09, `experiments/e4_tfsed_cnn`)
 - **Origin:** E3.
 - **Strong test:** the E3 protocol on PANNs CNN14 (16 kHz AudioSet): frozen, fine-tuned, last 2 blocks, on the E2
   scenes and E3's fresh set; `gwrp995_gate` + energy control and `strong`, 5 seeds.
@@ -257,6 +257,20 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior-work check (2026-12-08):** two-stage frozen-then-fine-tune SED recipes (ATST-SED arXiv 2309.08153; DCASE
   2024 PaSST systems) cite overfitting; no frozen-vs-fine-tuned weak-label T-F comparison across CNN and transformer.
 - **Next:** if the effect holds on both, a self-supervised backbone (no tag pretraining) and a larger event set.
+- **Result (2026-12-09, 5 seeds):** C1 FAIL (frozen CNN14 − energy +0.013, 5/5 positive, below the bar); C2 FAIL
+  (frozen − ft −0.006, 0/5); C3 FAIL (−0.006, 0/5). Fine-tuning slightly helps the CNN on every seed, while it costs
+  AST 0.064: the damage is transformer-specific. CNN14's frozen features localise worse than AST's (0.201 against
+  0.234). Report `reports/2026-12-09-e4-tfsed-cnn`.
+
+### E5. Attention or MLP: which AST sublayer carries the fine-tuning damage?  (`running` since 2026-12-09, `experiments/e5_tfsed_sublayer`)
+- **Origin:** E3 + E4.
+- **Strong test:** the E3 bench on AST with only the attention sublayers (`attn`) or only the MLP sublayers (`mlp`)
+  trained in all 12 blocks, on the E2 scenes and E3's fresh set, 5 seeds; anchors frozen / ft from E2 and E3.
+- **Pre-stated (README):** M1 mlp − ft ≥ +0.03 (≥ 4/5); M2 mlp − attn ≥ +0.03 (≥ 4/5) on the E2 scenes; M3 M2 on
+  the fresh set.
+- **Prior-work check (2026-12-09):** attention-only fine-tuning suffices for ViT classification (arXiv 2203.09795);
+  attention transfer (arXiv 2411.09702); no attention-vs-MLP fine-tuning comparison for weakly supervised
+  localisation found.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
