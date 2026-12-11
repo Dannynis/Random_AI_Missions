@@ -2,6 +2,57 @@
 
 Newest entry first.
 
+## 2026-12-11 (daily orchestrator): E5 closed (M1-M3 FAIL): any fine-tuned sublayer breaks AST locality; E6 (small adaptations) launched
+
+Start state: none of my jobs were running or queued. The three E5 runs had finished on 2026-12-10 (4.1, 4.4 and
+10.3 h). There was no session on 2026-12-10. Others' jobs were left alone.
+
+### Verdicts settled this session
+- **E5 attention-only vs MLP-only fine-tuning of AST: M1 FAIL, M2 FAIL, M3 FAIL (both modes low).** Report
+  `reports/2026-12-11-e5-tfsed-sublayer` with one figure. 5 seeds per configuration, three scene sets.
+  - M1: mlp − ft = −0.005 (2/5). M2: mlp − attn = −0.008 (0/5). M3 (fresh set): −0.013 (0/5).
+  - Frozen − attn = +0.060 / +0.062 and frozen − mlp = +0.069 / +0.075, 5/5 seeds on every set. Mask mass in GT
+    falls 0.73 → 0.35 in every trained mode. The third scene set (descriptive) agrees: attn 0.177, mlp 0.170,
+    frozen 0.240.
+  - Reading (pre-stated branch "both low"): the simple token-mixing explanation is wrong. Moving the residual stream
+    through either sublayer breaks weak-label locality. Every trained mode helps the strong-label head (+0.03 to
+    +0.05) and lowers clip mAP.
+
+### Reviewed, not pursued
+- **Random-Ideas `2026-12-10-cqt-fp-adaptive-local`:** CQT fingerprint shortlist and rerank costs, run on CPU.
+  Not a GPU candidate.
+- **Random-Ideas `2026-12-11-nca-reverse-reseed`:** a re-seed ramp of 2 → 8 for persistent MNIST NCA replicates on 3
+  seeds. This is B4 territory, which is done, and the experiment is a CPU-scale model. Not pursued.
+
+### Launched this session
+- **E6 (`experiments/e6_tfsed_peft`), new.** Does any small adaptation keep frozen AST's locality? The bench gained
+  four modes: `ln` (LayerNorm only, lr 1e-3), `bias` (BitFit, lr 1e-3), `lora` (r=8 on q/v, lr 5e-4), and `lpft`
+  (15 epochs frozen, then 15 epochs full fine-tuning on its own warm-up + cosine).
+  - Pre-stated per mode: S1 safe = frozen − mode ≤ 0.02 (mean, and on ≥ 4/5 seeds) on both scene sets. S2 useful =
+    strong-label IoU − frozen ≥ +0.02. Headline: any mode meeting S1 and S2 is a safe adaptation.
+  - Runs: `lpft@0 lpft@100 ln@0 ln@100` and `bias@0 bias@100 lora@0 lora@100` (one strong GPU each, ~8 to 10 h). Also
+    descriptive `lpft@200` and `ln@200 bias@200` on the small tier. Tiny runs passed for all four modes. The LP
+    epochs run fast and the FT epochs slow, as expected.
+  - Prior work: LP-FT (arXiv 2202.10054) on feature distortion. Frozen-then-fine-tune SED recipes (arXiv
+    2309.08153, 2408.00791). No PEFT comparison for weak-label T-F localisation was found.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E6 lpft+ln and bias+lora, both waiting for a GPU at session
+  end); small = 2 (E6 offset 200 runs, running, probably 7 to 12 h). One small slot is free.
+- **Check next:**
+  1. The first epoch lines of the two strong runs, if they started. Sync, then run `e6_report.py` (the command is in
+     `QUEUE.md`). Score S1/S2 per mode and write `reports/<date>-e6-tfsed-peft`.
+  2. If a mode passes S1 + S2: replicate it on a second backbone (BEATs or another SSL transformer) and a real
+     strongly labelled set. If only S1 passes (nothing moved): try a mid lr. If none is safe: the TF-SED line ends
+     with "freeze the transformer". Write a combined E2-E6 summary.
+- **Needs the owner:**
+  - The TF-SED line (E3 positive, E4 contrast, E5 mechanism negative, E6 pending) is close to a short-paper story.
+    Decide whether to aim it at one. If yes, the next runs should add a real annotated SED dataset (for example
+    DESED) rather than more mechanism probes.
+  - A1: the listening test.
+- **Known problems:** two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-09 (daily orchestrator): E4 closed (C1-C3 FAIL): the fine-tuning damage is transformer-specific; E5 launched
 
 Start state: none of my jobs were running or queued. The three E4 runs had finished overnight (3.7 to 4.8 h each).

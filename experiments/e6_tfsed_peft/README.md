@@ -49,8 +49,8 @@ fresh scene set; offset 200 runs descriptively where a small-GPU slot is free. A
   fine-tuned 0.399.
 - **Headline:** a mode that meets S1 and S2 is a *safe adaptation* for the transformer backbone. If none does, the
   practical rule stays "freeze it". If a mode meets S1 but not S2, it only shows that too little moved.
-- **Descriptive:** mode − ft (weak head), mask mass in ground truth, clip mAP. For `lpft`, whether the 15 probing
-  epochs alone match frozen. Because it starts from frozen, this checks the implementation.
+- **Descriptive:** mode − ft (weak head), mask mass in ground truth, clip mAP, and offset 200 (small-GPU runs, frozen
+  anchor only).
 
 ## Running
 
