@@ -287,6 +287,17 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   fine-tuning; SED systems on frozen-then-fine-tuned transformers (ATST-SED arXiv 2309.08153, DCASE 2024
   CP-JKU arXiv 2408.00791) cite overfitting; task-aware adapters for PaSST (Interspeech 2023). No comparison of
   PEFT modes for weak-label T-F localisation was found.
+- **Interim (2026-12-11, 6 of 8 strong configs):** BitFit safe on both sets (frozen − bias −0.001 / +0.005) but its
+  strong-label gain is +0.015 (S2 fails). LoRA (+0.051) and LP-FT (+0.057 / +0.062) are not safe. LayerNorm-only is
+  still running.
+
+### E7. Learning-rate dose of BitFit and LoRA  (`running` since 2026-12-11, `experiments/e7_tfsed_peft_dose`)
+- **Origin:** E6 interim. BitFit keeps locality but moves too little; LoRA with only ~0.3 M weights breaks it.
+- **Strong test:** BitFit at lr 3e-3 and 1e-2 (both scene sets), and E6's LoRA at lr 5e-5 (offset 0), 5 seeds.
+- **Pre-stated (README):** D1 PASS if a higher-lr BitFit meets E6's S1 and S2. D2: frozen − lora5e5 ≤ 0.02 means
+  the damage tracks movement; ≥ 0.04 means q/v adaptation damages locality even at a small lr.
+- **Prior-work check (2026-12-11):** no BitFit-vs-LoRA lr comparison for feature distortion or localisation found;
+  a CLIP forgetting study (arXiv 2402.09613) finds the reverse ordering for forgetting.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.

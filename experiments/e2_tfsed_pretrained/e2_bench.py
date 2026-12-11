@@ -17,6 +17,8 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      of the encoder and final norm train, lr 1e-3) | lora (rank-8 LoRA on query and value in every block, alpha 16,
      lr 5e-4; base weights frozen) | lpft (LP-FT: 15 epochs with the backbone frozen, then 15 epochs of full
      fine-tuning at 5e-5 on its own warm-up + cosine schedule).
+     E7 modes (AST only, learning-rate dose of two E6 modes): bias3e3 / bias1e2 (BitFit at lr 3e-3 / 1e-2) | lora5e5
+     (the E6 LoRA at lr 5e-5, the full-fine-tuning lr).
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -48,7 +50,9 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
-assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp", "ln", "bias", "lora", "lpft")
+assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp", "ln", "bias", "lora", "lpft",
+                "bias3e3", "bias1e2", "lora5e5")
+BASE_MODE = {"bias3e3": "bias", "bias1e2": "bias", "lora5e5": "lora"}.get(MODE, MODE)   # E7: same adaptation, other lr
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
 assert BACKBONE in ("ast", "cnn14")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
@@ -60,12 +64,13 @@ SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
 N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
     dict(train=10000, val=1000, test=2000, test_gain=2000)
 EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15, "attn": 15, "mlp": 15,
-                         "ln": 15, "bias": 15, "lora": 15, "lpft": 30}[MODE]
+                         "ln": 15, "bias": 15, "lora": 15, "lpft": 30}[BASE_MODE]
 LP_EPOCHS = (1 if TINY else 15) if MODE == "lpft" else 0   # E6 LP-FT: backbone frozen for the first LP_EPOCHS
 BATCH = 32
 LR_HEAD = 1e-3
 LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5,
-               "ln": 1e-3, "bias": 1e-3, "lora": 5e-4, "lpft": 5e-5}[MODE]
+               "ln": 1e-3, "bias": 1e-3, "lora": 5e-4, "lpft": 5e-5,
+               "bias3e3": 3e-3, "bias1e2": 1e-2, "lora5e5": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
@@ -296,7 +301,7 @@ class E2SED(tp.WeakSED):
         nn.Module.__init__(self)
         self.arm, self.spec = arm, tp.ARMS[arm]
         assert self.spec["pool"] in ("gwrp", "strong")
-        self.net = (CNN14Seg if BACKBONE == "cnn14" else ASTSeg)(n_classes, mode)
+        self.net = (CNN14Seg if BACKBONE == "cnn14" else ASTSeg)(n_classes, BASE_MODE if mode == MODE else mode)
         self.gate_db = gate_db
 
     def forward(self, x, fb):
