@@ -2,6 +2,54 @@
 
 Newest entry first.
 
+## 2026-12-11 (session 2): E6 interim (BitFit safe but too small, LoRA and LP-FT not safe); E7 (learning-rate dose) launched
+
+Start state: all four E6 runs were running (two strong, two small). Six of the eight strong-GPU configs had finished.
+Others' jobs were left alone.
+
+### Interim E6 numbers (not a verdict; LayerNorm-only and lora@100 are still running)
+5 seeds each, `gwrp995_gate` IoU, paired by seed against frozen AST:
+- **BitFit (`bias`, lr 1e-3):** frozen − bias = −0.001 (offset 0) and +0.005 (offset 100). Every seed is within 0.007,
+  so S1 is met on both sets. The strong-label gain is +0.015 (S2 needs +0.02). Clip mAP rises 0.759 → 0.774. Mask
+  mass in GT 0.73 → 0.66.
+- **LoRA (r=8 q/v, lr 5e-4):** frozen − lora = +0.051 (5/5 above 0.044). Not safe. Strong +0.024, mass in GT 0.37.
+- **LP-FT:** frozen − lpft = +0.057 / +0.062. Not safe. Strong +0.047, about the same as full fine-tuning (lpft − ft weak
+  head +0.007).
+- Offset 200 (small GPU, descriptive): ln 0.245 to 0.246 and bias 0.244 to 0.245 per seed, against frozen@200 0.240.
+  lpft 0.175 to 0.187.
+- Reading so far: the number of trainable weights does not decide safety. LoRA trains 3x more weights than BitFit
+  and breaks locality as badly as full fine-tuning.
+
+### Launched this session
+- **E7 (`experiments/e7_tfsed_peft_dose`), new.** Two learning-rate doses: BitFit at 3e-3 and 1e-2 (does it become
+  useful while staying safe?), and E6's LoRA at 5e-5 (is LoRA's damage from movement size or from changing q/v?).
+  Pre-stated: D1 PASS if a higher-lr BitFit meets E6's S1 and S2. D2: frozen − lora5e5 ≤ 0.02 means the damage tracks
+  movement; ≥ 0.04 means q/v adaptation damages locality even at a small lr. The bench gained modes `bias3e3`,
+  `bias1e2`, `lora5e5`. The tiny run passed. The full run is one small-GPU job with five configs, about 23 h.
+- Prior work: no BitFit-vs-LoRA lr comparison for feature distortion or localisation was found. A CLIP forgetting
+  study (arXiv 2402.09613) reports BitFit forgetting more than LoRA, the opposite ordering to E6.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E6 ln@0/ln@100 and lora@100, probably done within a few hours);
+  small = 3 (E6 offset 200 ×2, nearly done; E7, about 23 h).
+- **Check next:**
+  1. Sync and run `e6_report.py` with all eight summaries (the command is in `QUEUE.md`). Write
+     `reports/<date>-e6-tfsed-peft` with a figure (weak IoU vs strong IoU per mode, both sets). Expected so far:
+     bias S1 PASS / S2 FAIL, lora and lpft S1 FAIL, ln pending.
+  2. If `ln` meets S1 and S2, it is the safe adaptation. Replicate it on a second backbone and a real annotated set.
+  3. When E7 finishes: run `e7_report.py` (command in `QUEUE.md`) and settle D1/D2.
+  4. The strong GPUs will sit idle once E6 ends. Queue the next strong work then. If ln is safe, the candidate is a
+     replication on a real strongly labelled SED set. Otherwise, a LoRA-on-MLP-only arm would separate "attention
+     projections" from "any weight".
+- **Needs the owner:**
+  - The TF-SED short-paper decision is still open. A real annotated SED set (e.g. DESED) is the missing piece.
+  - The strong budget is read strictly as "2 running or queued". So no dependent job is queued behind E6, and the
+    strong GPUs will be idle from when E6 ends until the next session. Say if dependency-chained jobs may count
+    separately.
+  - A1: the listening test.
+- **Known problems:** two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-11 (daily orchestrator): E5 closed (M1-M3 FAIL): any fine-tuned sublayer breaks AST locality; E6 (small adaptations) launched
 
 Start state: none of my jobs were running or queued. The three E5 runs had finished on 2026-12-10 (4.1, 4.4 and
