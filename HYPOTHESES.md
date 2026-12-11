@@ -262,7 +262,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   AST 0.064: the damage is transformer-specific. CNN14's frozen features localise worse than AST's (0.201 against
   0.234). Report `reports/2026-12-09-e4-tfsed-cnn`.
 
-### E5. Attention or MLP: which AST sublayer carries the fine-tuning damage?  (`running` since 2026-12-09, `experiments/e5_tfsed_sublayer`)
+### E5. Attention or MLP: which AST sublayer carries the fine-tuning damage?  (`done` 2026-12-11, FAIL: M1-M3; report `reports/2026-12-11-e5-tfsed-sublayer`)
 - **Origin:** E3 + E4.
 - **Strong test:** the E3 bench on AST with only the attention sublayers (`attn`) or only the MLP sublayers (`mlp`)
   trained in all 12 blocks, on the E2 scenes and E3's fresh set, 5 seeds; anchors frozen / ft from E2 and E3.
@@ -271,6 +271,22 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior-work check (2026-12-09):** attention-only fine-tuning suffices for ViT classification (arXiv 2203.09795);
   attention transfer (arXiv 2411.09702); no attention-vs-MLP fine-tuning comparison for weakly supervised
   localisation found.
+- **Result (2026-12-11, 5 seeds):** M1 FAIL (mlp − ft −0.005, 2/5); M2 FAIL (mlp − attn −0.008, 0/5); M3 FAIL
+  (−0.013, 0/5). Both sublayer-only modes lose almost all of the frozen locality (frozen − attn +0.060, frozen − mlp
+  +0.069; mass in GT 0.73 → 0.35 for every trained mode). The simple token-mixing explanation is wrong: any
+  movement of the residual stream breaks locality. Report `reports/2026-12-11-e5-tfsed-sublayer`.
+
+### E6. Does any small adaptation keep frozen AST's weak-label locality?  (`running` since 2026-12-11, `experiments/e6_tfsed_peft`)
+- **Origin:** E3 + E5.
+- **Strong test:** the E3 bench on AST with four low-movement adaptations: LayerNorm-only, bias-only (BitFit),
+  LoRA r=8 on query/value, and LP-FT (15 epochs with the backbone frozen, then 15 epochs of full fine-tuning). Each
+  runs on the E2 scenes and E3's fresh set, 5 seeds.
+- **Pre-stated (README):** per mode, S1 safe: frozen − mode ≤ 0.02 on average (≤ 0.02 on ≥ 4/5 seeds) on both sets;
+  S2 useful: strong-label IoU − frozen ≥ +0.02 (run mean). Headline: any mode that meets S1 and S2 is a safe adaptation.
+- **Prior-work check (2026-12-11):** LP-FT (Kumar et al., arXiv 2202.10054) reduces feature distortion under
+  fine-tuning; SED systems on frozen-then-fine-tuned transformers (ATST-SED arXiv 2309.08153, DCASE 2024
+  CP-JKU arXiv 2408.00791) cite overfitting; task-aware adapters for PaSST (Interspeech 2023). No comparison of
+  PEFT modes for weak-label T-F localisation was found.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
