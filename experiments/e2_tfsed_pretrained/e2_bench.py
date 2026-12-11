@@ -13,6 +13,10 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      AudioSet checkpoint, read from $HF_HOME/lab_data/panns/cnn14_16k_state.pt; modes ft / frozen / top2; added for E4).
      E5 modes (AST only): attn (in every block only the self-attention sublayer and its pre-norm train) | mlp
      (in every block only the MLP sublayer and its pre-norm train); both also train the final norm.
+     E6 modes (AST only): ln (only the LayerNorm weights and biases train, lr 1e-3) | bias (BitFit: only bias terms
+     of the encoder and final norm train, lr 1e-3) | lora (rank-8 LoRA on query and value in every block, alpha 16,
+     lr 5e-4; base weights frozen) | lpft (LP-FT: 15 epochs with the backbone frozen, then 15 epochs of full
+     fine-tuning at 5e-5 on its own warm-up + cosine schedule).
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -44,7 +48,7 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
-assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp")
+assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp", "ln", "bias", "lora", "lpft")
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
 assert BACKBONE in ("ast", "cnn14")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
@@ -55,10 +59,13 @@ GATED = ("gwrp995_gate", "gwrp99_gate")
 SEEDS = [0, 1] if TINY else [0, 1, 2, 3, 4]
 N = dict(train=64, val=32, test=32, test_gain=32) if TINY else \
     dict(train=10000, val=1000, test=2000, test_gain=2000)
-EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15, "attn": 15, "mlp": 15}[MODE]
+EPOCHS = 2 if TINY else {"ft": 15, "frozen": 15, "scratch": 30, "lr5e6": 15, "top2": 15, "top4": 15, "attn": 15, "mlp": 15,
+                         "ln": 15, "bias": 15, "lora": 15, "lpft": 30}[MODE]
+LP_EPOCHS = (1 if TINY else 15) if MODE == "lpft" else 0   # E6 LP-FT: backbone frozen for the first LP_EPOCHS
 BATCH = 32
 LR_HEAD = 1e-3
-LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5}[MODE]
+LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5,
+               "ln": 1e-3, "bias": 1e-3, "lora": 5e-4, "lpft": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
@@ -152,6 +159,20 @@ class ASTSeg(nn.Module):
                     part = (blk.intermediate, blk.output, blk.layernorm_after)
                 for m in part:
                     m.requires_grad_(True)
+        if mode in ("ln", "bias", "lora"):   # E6: low-movement adaptations
+            self.ast.requires_grad_(False)
+            if mode == "ln":
+                for n_, m in self.ast.named_modules():
+                    if isinstance(m, nn.LayerNorm) and not n_.startswith("embeddings"):
+                        m.requires_grad_(True)
+            elif mode == "bias":
+                for n_, p in self.ast.named_parameters():
+                    if n_.endswith(".bias") and not n_.startswith("embeddings"):
+                        p.requires_grad_(True)
+            else:
+                for blk in self.ast.encoder.layer:
+                    a = blk.attention.attention
+                    a.query, a.value = LoRALinear(a.query), LoRALinear(a.value)
         h = self.ast.config.hidden_size
         self.proj = nn.Conv2d(h, 128, 1)
         self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())
@@ -183,6 +204,20 @@ class ASTSeg(nn.Module):
                 g = self.tokens(fb)
         g = F.interpolate(self.proj(g.float()), size=x.shape[-2:], mode="bilinear", align_corners=False)
         return self.dec(torch.cat([g, self.stem(x)], 1))
+
+
+class LoRALinear(nn.Module):
+    """y = W x + b + (alpha / r) * B A x, with W, b frozen; B starts at zero, so training starts at the backbone."""
+
+    def __init__(self, base: nn.Linear, r: int = 8, alpha: float = 16.0):
+        super().__init__()
+        self.base, self.scale = base, alpha / r
+        base.requires_grad_(False)
+        self.A = nn.Parameter(torch.randn(r, base.in_features) / base.in_features ** 0.5)
+        self.B = nn.Parameter(torch.zeros(base.out_features, r))
+
+    def forward(self, x):
+        return self.base(x) + F.linear(F.linear(x, self.A.to(x.dtype)), self.B.to(x.dtype)) * self.scale
 
 
 class _ConvBlock(nn.Module):
@@ -303,10 +338,22 @@ def train(arm, seed, tr, fbt, norm):
         start = st["epoch"]
     X = tp.normalise(tr.logmel, mu, sd)
     Y = torch.from_numpy(tr.labels)
+
+    def lpft_lr(step):   # E6 LP-FT backbone lr: 0 while probing, then 10 % warm-up + cosine over the FT steps
+        ft0, tot = LP_EPOCHS * spe, (EPOCHS - LP_EPOCHS) * spe
+        if step < ft0:
+            return 0.0
+        u = (step - ft0) / max(tot, 1)
+        return LR_BACKBONE * (u / 0.1 if u < 0.1 else 0.5 * (1 + np.cos(np.pi * (u - 0.1) / 0.9)))
+
     G = torch.from_numpy(tr.gt) if arm == "strong" else None
     model.train()
     t0 = time.time()
     for ep in range(start, EPOCHS):
+        if MODE == "lpft":
+            model.net.frozen = ep < LP_EPOCHS
+            opt.param_groups[1]["lr"] = lpft_lr(ep * spe)
+            model.train()
         perm = torch.randperm(n, generator=torch.Generator().manual_seed(seed * 1000 + ep))
         tot = 0.0
         for i in range(spe):
@@ -320,6 +367,8 @@ def train(arm, seed, tr, fbt, norm):
             scaler.step(opt)
             scaler.update()
             sched.step()
+            if MODE == "lpft":
+                opt.param_groups[1]["lr"] = lpft_lr(ep * spe + i + 1)
             tot += loss.item()
         sd_ = {k: v for k, v in model.state_dict().items() if not (MODE == "frozen" and k.startswith("net.ast."))}
         tmp = ck.with_suffix(".tmp")
