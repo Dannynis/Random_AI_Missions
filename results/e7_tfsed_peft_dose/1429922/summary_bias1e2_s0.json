@@ -1,0 +1,102 @@
+{
+ "mode": "bias1e2",
+ "backbone": "MIT/ast-finetuned-audioset-10-10-0.4593",
+ "arms": [
+  "gwrp995_gate",
+  "strong"
+ ],
+ "scene_seed_offset": 0,
+ "n_results": 0,
+ "tiny": false,
+ "epochs": 15,
+ "n": {
+  "train": 10000,
+  "val": 1000,
+  "test": 2000,
+  "test_gain": 2000
+ },
+ "criteria": {
+  "Q1_beats_energy": {
+   "pass_": false,
+   "iou": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   }
+  },
+  "Q2_gap_halved": {
+   "pass_": false,
+   "iou": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   },
+   "bar": 0.105
+  },
+  "D_gate": {
+   "iou": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   },
+   "disc_auc": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   }
+  },
+  "D_gate99": {
+   "iou": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   }
+  },
+  "D_energy99": {
+   "mean": null,
+   "wins": 0,
+   "n": 0,
+   "per_seed": []
+  },
+  "D_decay995": {
+   "mean": null,
+   "wins": 0,
+   "n": 0,
+   "per_seed": []
+  },
+  "D_gain_shift": {
+   "gwrp995_gate": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   },
+   "strong": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   },
+   "energy@gwrp995_gate": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   },
+   "energy@gwrp99_gate": {
+    "mean": null,
+    "wins": 0,
+    "n": 0,
+    "per_seed": []
+   }
+  }
+ },
+ "table": {},
+ "per_class_iou": {},
+ "per_seed": {}
+}
