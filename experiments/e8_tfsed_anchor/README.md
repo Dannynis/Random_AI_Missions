@@ -35,7 +35,7 @@ with strong labels, which no E6/E7 mode was.
 
 The E2/E3/E6 bench on AST (`MIT/ast-finetuned-audioset-10-10-0.4593`), unchanged except for the backbone
 objective. Full fine-tuning at the E3 learning rate 5e-5, 15 epochs, with:
-- `sp2`, `sp1`, `sp0`: L2-SP, loss + α/2 · Σ (w − w0)², α = 1e-2, 1e-1, 1 (over all trainable backbone weights).
+- `sp3`, `sp2`, `sp1`, `sp0`: L2-SP, loss + α/2 · Σ (w − w0)², α = 1e-3, 1e-2, 1e-1, 1 (over all trainable backbone weights).
 - `fd1`, `fd10`: loss + β · ‖g − g0‖² / ‖g0‖², where g is the final token grid and g0 comes from a frozen copy of
   the pretrained backbone. β = 1, 10.
 
@@ -43,7 +43,7 @@ The arms are `gwrp995_gate` (weak, clip tags) and `strong` (T-F labels), 5 seeds
 and E3's fresh set (offset 100). Every result also records the backbone movement `move`. Baselines and anchors:
 frozen (E2 @0, E3 @100), full fine-tuning (E2 @0, E3 @100), E6 `bias` / `ln`, E7 `lora5e5`.
 
-Compute: two 48 GB GPUs, about 11 h per job (L2-SP: six configs; distillation: four configs).
+Compute: two 48 GB GPUs, 11 to 15 h per job (L2-SP: eight configs, about 15 h; distillation: four configs).
 
 ## Pre-stated criteria (written before any E8 result)
 
@@ -51,8 +51,9 @@ For each mode, the same rules as E6:
 - **S1 safe:** frozen − mode ≤ 0.02 weak-head IoU on average and on ≥ 4/5 seeds, on both scene sets.
 - **S2 useful:** strong-label IoU − frozen ≥ +0.02 (run means, offset 0).
 - **A PASS** if any E8 mode meets S1 and S2.
-- **M PASS** if the weak-head IoU at offset 0 is ordered sp0 ≥ sp1 ≥ sp2 ≥ ft, and the mean `move` is ordered
-  sp0 < sp1 < sp2.
+- **M PASS** if the weak-head IoU at offset 0 is ordered sp0 ≥ sp1 ≥ sp2 ≥ sp3 ≥ ft, and the mean `move`
+  is ordered sp0 < sp1 < sp2 < sp3. (α = 1e-3 was added after the smoke test and before any full result, to make
+  sure the dose range reaches close to unanchored fine-tuning.)
 - **F** is descriptive only.
 
 ## Running

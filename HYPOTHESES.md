@@ -307,10 +307,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 
 ### E8. Anchored full fine-tuning: L2-SP and feature distillation  (`running` since 2026-12-12, `experiments/e8_tfsed_anchor`)
 - **Origin:** E6 + E7. Damage tracks movement, yet every low-movement mode gains ≤ +0.016 strong IoU.
-- **Strong test:** full fine-tuning at lr 5e-5 with an L2-SP anchor (α = 1e-2, 1e-1, 1) or feature distillation to
+- **Strong test:** full fine-tuning at lr 5e-5 with an L2-SP anchor (α = 1e-3, 1e-2, 1e-1, 1) or feature distillation to
   the frozen token grid (β = 1, 10), both scene sets, 5 seeds; backbone movement recorded per run.
 - **Pre-stated (README):** A PASS if any mode meets E6's S1 and S2. M PASS if, under L2-SP, the weak IoU is ordered
-  sp0 ≥ sp1 ≥ sp2 ≥ ft and the movement is ordered sp0 < sp1 < sp2. F (feature vs weight anchor) descriptive.
+  sp0 ≥ sp1 ≥ sp2 ≥ sp3 ≥ ft and the movement is ordered sp0 < … < sp3. F (feature vs weight anchor) descriptive.
 - **Prior-work check (2026-12-12):** L2-SP (arXiv 1802.01483); feature distillation in fine-tuning (arXiv
   2205.14141). Neither tests weak-label localisation.
 

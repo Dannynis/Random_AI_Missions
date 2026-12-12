@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "e4_tfsed_cnn"))
 from e4_report import load, paired, row, seeds  # noqa: E402
 
-MODES = ("sp2", "sp1", "sp0", "fd1", "fd10")
+MODES = ("sp3", "sp2", "sp1", "sp0", "fd1", "fd10")
 SAFE = 0.02      # S1 as in E6
 USEFUL = 0.02    # S2 as in E6
 
@@ -49,8 +49,8 @@ def main():
             o["safe_and_useful"] = bool(o["S1_both"] and g >= USEFUL)
         res[m] = o
     res["A_pass"] = any(res[m].get("safe_and_useful") for m in MODES)
-    w = [tab.get(k, {}).get("gwrp995_gate") for k in ("sp0@0", "sp1@0", "sp2@0", "ft@0")]
-    mv = [tab.get(k, {}).get("move") for k in ("sp0@0", "sp1@0", "sp2@0")]
+    w = [tab.get(k, {}).get("gwrp995_gate") for k in ("sp0@0", "sp1@0", "sp2@0", "sp3@0", "ft@0")]
+    mv = [tab.get(k, {}).get("move") for k in ("sp0@0", "sp1@0", "sp2@0", "sp3@0")]
     res["M_pass"] = None if None in w + mv else bool(all(a >= b for a, b in zip(w, w[1:]))
                                                        and all(a < b for a, b in zip(mv, mv[1:])))
     res["table"] = tab

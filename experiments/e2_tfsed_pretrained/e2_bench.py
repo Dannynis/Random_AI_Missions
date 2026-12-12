@@ -19,8 +19,8 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      fine-tuning at 5e-5 on its own warm-up + cosine schedule).
      E7 modes (AST only, learning-rate dose of two E6 modes): bias3e3 / bias1e2 (BitFit at lr 3e-3 / 1e-2) | lora5e5
      (the E6 LoRA at lr 5e-5, the full-fine-tuning lr).
-     E8 modes (AST only, anchored full fine-tuning at lr 5e-5): sp2 / sp1 / sp0 (L2-SP: loss + alpha/2 * sum over
-     backbone weights of (w - w_pretrained)^2, alpha = 1e-2 / 1e-1 / 1) | fd1 / fd10 (feature distillation: loss +
+     E8 modes (AST only, anchored full fine-tuning at lr 5e-5): sp3 / sp2 / sp1 / sp0 (L2-SP: loss + alpha/2 * sum over
+     backbone weights of (w - w_pretrained)^2, alpha = 1e-3 / 1e-2 / 1e-1 / 1) | fd1 / fd10 (feature distillation: loss +
      beta * ||g - g0||^2 / ||g0||^2 on the final token grid, g0 from a frozen copy of the pretrained backbone, beta =
      1 / 10). Every mode that moves the backbone also records `move` = ||w - w0|| / ||w0|| over the backbone weights.
 
@@ -55,10 +55,10 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
 assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp", "ln", "bias", "lora", "lpft",
-                "bias3e3", "bias1e2", "lora5e5", "sp2", "sp1", "sp0", "fd1", "fd10")
+                "bias3e3", "bias1e2", "lora5e5", "sp3", "sp2", "sp1", "sp0", "fd1", "fd10")
 BASE_MODE = {"bias3e3": "bias", "bias1e2": "bias", "lora5e5": "lora",   # E7: same adaptation, other lr
-             "sp2": "ft", "sp1": "ft", "sp0": "ft", "fd1": "ft", "fd10": "ft"}.get(MODE, MODE)   # E8: anchored ft
-SP_ALPHA = {"sp2": 1e-2, "sp1": 1e-1, "sp0": 1.0}.get(MODE, 0.0)   # E8 L2-SP strength
+             "sp3": "ft", "sp2": "ft", "sp1": "ft", "sp0": "ft", "fd1": "ft", "fd10": "ft"}.get(MODE, MODE)   # E8: anchored ft
+SP_ALPHA = {"sp3": 1e-3, "sp2": 1e-2, "sp1": 1e-1, "sp0": 1.0}.get(MODE, 0.0)   # E8 L2-SP strength
 FD_BETA = {"fd1": 1.0, "fd10": 10.0}.get(MODE, 0.0)                 # E8 feature-distillation weight
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
 assert BACKBONE in ("ast", "cnn14")
@@ -78,7 +78,7 @@ LR_HEAD = 1e-3
 LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5,
                "ln": 1e-3, "bias": 1e-3, "lora": 5e-4, "lpft": 5e-5,
                "bias3e3": 3e-3, "bias1e2": 1e-2, "lora5e5": 5e-5,
-               "sp2": 5e-5, "sp1": 5e-5, "sp0": 5e-5, "fd1": 5e-5, "fd10": 5e-5}[MODE]
+               "sp3": 5e-5, "sp2": 5e-5, "sp1": 5e-5, "sp0": 5e-5, "fd1": 5e-5, "fd10": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
