@@ -2,6 +2,65 @@
 
 Newest entry first.
 
+## 2026-12-12 (daily orchestrator): E6 closed (no adaptation is both safe and useful); E7 D2: LoRA damage tracks movement; E8 (anchored fine-tuning) launched
+
+Start state: no lab jobs running. All E6 jobs had finished. The E7 job ended FAILED after 18.8 h. Others' jobs were left alone.
+
+### Results and verdicts
+- **E6 closed: S1 PASS for `ln` and `bias`, S1 FAIL for `lora` and `lpft`, S2 FAIL for the safe modes.**
+  Report `reports/2026-12-12-e6-tfsed-peft`. Paired by seed against frozen AST (weak head, E2 scenes / fresh set):
+  - `ln`: −0.002 / +0.002, strong gain +0.013.
+  - `bias`: −0.001 / +0.005, strong gain +0.015.
+  - `lora`: +0.051 / +0.056.
+  - `lpft`: +0.057 / +0.062. It ends where full fine-tuning ends.
+
+  On the second fresh set (descriptive), `ln` and `bias` are slightly above frozen (0.244 vs 0.240). No mode reaches
+  the safe-and-useful corner.
+- **E7 D2 settled: the damage tracks movement.** The same LoRA at lr 5e-5 is safe: frozen − lora5e5 = −0.002 (4/5
+  seeds ≤ 0), strong gain +0.012. BitFit at 3e-3 is safe on both sets (+0.005 / +0.013), strong gain +0.016.
+- **E7 D1 still pending.** The `bias1e2@0` config hit out-of-memory at its first step because another process held
+  most of the shared 11 GB GPU. The other four configs completed, and `bias1e2@100` is safe (+0.011) with a strong
+  gain of +0.014 over frozen@100, so D1 will very likely FAIL on S2. The config is being re-run.
+
+### Launched
+- **E8 (`experiments/e8_tfsed_anchor`), new.** Full fine-tuning with an explicit anchor: L2-SP towards the
+  pretrained weights (α = 1e-3, 1e-2, 1e-1, 1) or distillation to the frozen backbone's token grid (β = 1, 10).
+  Both scene sets, 5 seeds. The bench now records backbone movement ‖w − w0‖/‖w0‖ for every run.
+  Pre-stated criteria:
+  - A PASS if any mode is safe (S1) and useful (S2).
+  - M PASS if L2-SP orders weak IoU sp0 ≥ sp1 ≥ sp2 ≥ sp3 ≥ ft and movement the other way.
+
+  The tiny run passed. The α = 1e-3 arm was added after the tiny run and before any full result, to widen the dose
+  range. Full runs: two 48 GB GPUs (about 15 h and 11 h), plus two small-GPU descriptive runs on the second fresh
+  set (sp1, sp2, fd1, fd10).
+- E7 `bias1e2@0` re-run on one small GPU (about 5 h).
+- Prior work: L2-SP (arXiv 1802.01483) and feature distillation during fine-tuning (arXiv 2205.14141). Neither
+  measures weak-label localisation.
+- Random-Ideas `2026-12-12-watermark-reliability`: host-adaptive per-chunk watermark strength. The result is
+  negative and was run on CPU, so it adds no GPU candidate. It notes that ESC-50 hosts are the hard case for over-the-air
+  decoding (0.43 vs 0.96 for speech), which A1 could check later.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E8 L2-SP and E8 distillation, both waiting in the queue at
+  session end). small = 3 (E7 re-run, E8 offset-200 ×2).
+- **Check next:**
+  1. When the E7 re-run finishes, run `e7_report.py` with the four good summaries of the failed job plus the
+     re-run's `bias1e2_s0`, settle D1, and write `reports/<date>-e7-tfsed-peft-dose` (a short report, or fold it into
+     E8's).
+  2. When E8 finishes, run `e8_report.py` (the command is in `QUEUE.md`). Plot weak-head loss against strong gain
+     with `move` on a colour scale, including the E6/E7 points.
+  3. If an E8 mode is safe and useful, it is the method for the short paper. Replicate it on a second transformer
+     backbone. If none is, the paper's message is "freeze; any movement that helps strong labels breaks weak
+     locality", and the movement curve is the evidence.
+- **Needs the owner:**
+  - The TF-SED short-paper decision is still open. A real strongly labelled SED set (e.g. DESED) is the missing piece.
+  - Strong budget: still read as "2 running or queued", so nothing is chained behind E8.
+  - A1: the listening test.
+- **Known problems:**
+  - Shared small GPUs can be partly occupied by other processes. One E7 config died of out-of-memory at start.
+  - Two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-11 (session 2): E6 interim (BitFit safe but too small, LoRA and LP-FT not safe); E7 (learning-rate dose) launched
 
 Start state: all four E6 runs were running (two strong, two small). Six of the eight strong-GPU configs had finished.
