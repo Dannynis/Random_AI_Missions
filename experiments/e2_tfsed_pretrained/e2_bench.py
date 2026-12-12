@@ -19,6 +19,10 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      fine-tuning at 5e-5 on its own warm-up + cosine schedule).
      E7 modes (AST only, learning-rate dose of two E6 modes): bias3e3 / bias1e2 (BitFit at lr 3e-3 / 1e-2) | lora5e5
      (the E6 LoRA at lr 5e-5, the full-fine-tuning lr).
+     E8 modes (AST only, anchored full fine-tuning at lr 5e-5): sp2 / sp1 / sp0 (L2-SP: loss + alpha/2 * sum over
+     backbone weights of (w - w_pretrained)^2, alpha = 1e-2 / 1e-1 / 1) | fd1 / fd10 (feature distillation: loss +
+     beta * ||g - g0||^2 / ||g0||^2 on the final token grid, g0 from a frozen copy of the pretrained backbone, beta =
+     1 / 10). Every mode that moves the backbone also records `move` = ||w - w0|| / ||w0|| over the backbone weights.
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -51,8 +55,11 @@ tp.ARMS["gwrp995_gate"] = dict(pool="gwrp", decay=0.995, gate="absdb")
 TINY = bool(os.environ.get("E2_TINY"))
 MODE = os.environ.get("E2_MODE", "ft")
 assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp", "ln", "bias", "lora", "lpft",
-                "bias3e3", "bias1e2", "lora5e5")
-BASE_MODE = {"bias3e3": "bias", "bias1e2": "bias", "lora5e5": "lora"}.get(MODE, MODE)   # E7: same adaptation, other lr
+                "bias3e3", "bias1e2", "lora5e5", "sp2", "sp1", "sp0", "fd1", "fd10")
+BASE_MODE = {"bias3e3": "bias", "bias1e2": "bias", "lora5e5": "lora",   # E7: same adaptation, other lr
+             "sp2": "ft", "sp1": "ft", "sp0": "ft", "fd1": "ft", "fd10": "ft"}.get(MODE, MODE)   # E8: anchored ft
+SP_ALPHA = {"sp2": 1e-2, "sp1": 1e-1, "sp0": 1.0}.get(MODE, 0.0)   # E8 L2-SP strength
+FD_BETA = {"fd1": 1.0, "fd10": 10.0}.get(MODE, 0.0)                 # E8 feature-distillation weight
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
 assert BACKBONE in ("ast", "cnn14")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
@@ -70,7 +77,8 @@ BATCH = 32
 LR_HEAD = 1e-3
 LR_BACKBONE = {"ft": 5e-5, "frozen": 0.0, "scratch": 3e-4, "lr5e6": 5e-6, "top2": 5e-5, "top4": 5e-5, "attn": 5e-5, "mlp": 5e-5,
                "ln": 1e-3, "bias": 1e-3, "lora": 5e-4, "lpft": 5e-5,
-               "bias3e3": 3e-3, "bias1e2": 1e-2, "lora5e5": 5e-5}[MODE]
+               "bias3e3": 3e-3, "bias1e2": 1e-2, "lora5e5": 5e-5,
+               "sp2": 5e-5, "sp1": 5e-5, "sp0": 5e-5, "fd1": 5e-5, "fd10": 5e-5}[MODE]
 FB_STD = 4.5689974          # the backbone's published input scaling: (x - mean) / (2 * std)
 E1_GAP_W64 = 0.210          # E1 width 64: strong 0.328 - gwrp995_gate 0.118
 RUN = Path(os.environ.get("RUN_DIR", "run_local"))
@@ -147,6 +155,8 @@ class ASTSeg(nn.Module):
             self.ast = ASTModel(ASTConfig.from_pretrained(AST))
         else:
             self.ast = ASTModel.from_pretrained(AST)
+        # pretrained weights (CPU copy) for the E8 movement statistic; taken before any checkpoint is loaded
+        self.w0 = {k: v.detach().clone() for k, v in self.ast.state_dict().items()} if mode != "frozen" else None
         self.frozen = mode == "frozen"
         if self.frozen:
             self.ast.requires_grad_(False)
@@ -207,6 +217,7 @@ class ASTSeg(nn.Module):
         else:
             with amp:
                 g = self.tokens(fb)
+        self.last_tokens = g   # E8 feature distillation reads the token grid of the latest forward
         g = F.interpolate(self.proj(g.float()), size=x.shape[-2:], mode="bilinear", align_corners=False)
         return self.dec(torch.cat([g, self.stem(x)], 1))
 
@@ -313,6 +324,25 @@ class E2SED(tp.WeakSED):
         return dict(masks=m, clip=clip.clamp(1e-6, 1 - 1e-6), logits=logits)
 
 
+@torch.no_grad()
+def movement(net):
+    """||w - w0|| / ||w0|| over the backbone weights (LoRA counted as its effective weight change)."""
+    if getattr(net, "w0", None) is None:
+        return None
+    cur = {}
+    for n_, m in net.ast.named_modules():
+        if isinstance(m, LoRALinear):
+            cur[f"{n_}.weight"] = m.base.weight + (m.B @ m.A) * m.scale
+            cur[f"{n_}.bias"] = m.base.bias
+    for k, v in net.ast.state_dict().items():
+        k2 = k.replace(".base.", ".")
+        if k2 in net.w0 and k2 not in cur:
+            cur[k2] = v
+    num = sum(float(((cur[k].float().cpu() - w).float() ** 2).sum()) for k, w in net.w0.items() if k in cur)
+    den = sum(float((w.float() ** 2).sum()) for w in net.w0.values())
+    return (num / den) ** 0.5
+
+
 def fb_norm(fb, fmu):
     if BACKBONE == "cnn14":   # CNN14's bn0 normalises its own log-mel input
         return fb.float()
@@ -352,6 +382,17 @@ def train(arm, seed, tr, fbt, norm):
         return LR_BACKBONE * (u / 0.1 if u < 0.1 else 0.5 * (1 + np.cos(np.pi * (u - 0.1) / 0.9)))
 
     G = torch.from_numpy(tr.gt) if arm == "strong" else None
+    anchor = []   # E8 L2-SP: (trainable backbone weight, its pretrained value on the device)
+    if SP_ALPHA:
+        w0 = model.net.w0
+        anchor = [(p, w0[n_].to(DEV)) for n_, p in model.net.ast.named_parameters() if p.requires_grad]
+    teacher = None   # E8 feature distillation: frozen copy of the pretrained backbone
+    if FD_BETA:
+        import copy
+        teacher = copy.deepcopy(model.net)
+        teacher.ast.load_state_dict(model.net.w0)
+        teacher.requires_grad_(False)
+        teacher.eval()
     model.train()
     t0 = time.time()
     for ep in range(start, EPOCHS):
@@ -365,6 +406,13 @@ def train(arm, seed, tr, fbt, norm):
             idx = perm[i * BATCH:(i + 1) * BATCH]
             out = model(X[idx].to(DEV, non_blocking=True), fb_norm(fbt[idx].to(DEV), fmu))
             loss = model.loss(out, Y[idx].to(DEV), G[idx].to(DEV) if G is not None else None)
+            if anchor:
+                loss = loss + 0.5 * SP_ALPHA * sum(((p - w) ** 2).sum() for p, w in anchor)
+            if teacher is not None:
+                with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16, enabled=DEV == "cuda"):
+                    g0 = teacher.tokens(fb_norm(fbt[idx].to(DEV), fmu)).float()
+                g = model.net.last_tokens.float()
+                loss = loss + FD_BETA * ((g - g0) ** 2).sum() / (g0 ** 2).sum().clamp_min(1e-6)
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -407,7 +455,7 @@ def run_job(arm, seed, data, fbs, norm):
     model, ck = train(arm, seed, data["train"], fbs["train"], norm)
     mv, cv = predict(model, va, fbs["val"], norm)
     thr = tp.choose_iou_threshold(mv, va)
-    r = dict(mode=MODE, arm=arm, seed=seed, iou_thr=thr, train_s=time.time() - t0)
+    r = dict(mode=MODE, arm=arm, seed=seed, iou_thr=thr, train_s=time.time() - t0, move=movement(model.net))
     for s in ("test", "test_gain"):
         mt, ct = predict(model, data[s], fbs[s], norm)
         r[s] = asdict(tp.evaluate(mt, ct, data[s], thr, sc.TARGETS))
@@ -487,6 +535,9 @@ def collect():
             per_class[a] = {c: float(np.mean([x[c]["iou"] for x in v])) for c in v[0]}
     per_seed = {f"{a}|{k}": {m: rs[(a, k)]["test"][m] for m in ("iou", "clip_map", "tf_disc_auc")}
                 for a in arms for k in SEEDS if (a, k) in rs}
+    for k_, v_ in per_seed.items():   # E8: backbone movement ||w - w0|| / ||w0|| (absent for older results)
+        a_, s_ = k_.split("|")
+        v_["move"] = rs[(a_, int(s_))].get("move")
     summ = dict(mode=MODE, backbone=AST if BACKBONE == "ast" else "panns_cnn14_16k", arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
