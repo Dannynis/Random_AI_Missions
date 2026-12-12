@@ -276,7 +276,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   +0.069; mass in GT 0.73 → 0.35 for every trained mode). The simple token-mixing explanation is wrong: any
   movement of the residual stream breaks locality. Report `reports/2026-12-11-e5-tfsed-sublayer`.
 
-### E6. Does any small adaptation keep frozen AST's weak-label locality?  (`running` since 2026-12-11, `experiments/e6_tfsed_peft`)
+### E6. Does any small adaptation keep frozen AST's weak-label locality?  (`done` 2026-12-12, FAIL: no mode safe and useful; report `reports/2026-12-12-e6-tfsed-peft`)
 - **Origin:** E3 + E5.
 - **Strong test:** the E3 bench on AST with four low-movement adaptations: LayerNorm-only, bias-only (BitFit),
   LoRA r=8 on query/value, and LP-FT (15 epochs with the backbone frozen, then 15 epochs of full fine-tuning). Each
@@ -290,14 +290,29 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Interim (2026-12-11, 6 of 8 strong configs):** BitFit safe on both sets (frozen − bias −0.001 / +0.005) but its
   strong-label gain is +0.015 (S2 fails). LoRA (+0.051) and LP-FT (+0.057 / +0.062) are not safe. LayerNorm-only is
   still running.
+- **Result (2026-12-12):** S1 PASS for `ln` (−0.002 / +0.002) and `bias` (−0.001 / +0.005); S1 FAIL for `lora`
+  (+0.051 / +0.056) and `lpft` (+0.057 / +0.062). S2: ln +0.013, bias +0.015 (FAIL); lora +0.024, lpft +0.047. No mode
+  is both. LP-FT ends where full fine-tuning ends.
 
-### E7. Learning-rate dose of BitFit and LoRA  (`running` since 2026-12-11, `experiments/e7_tfsed_peft_dose`)
+### E7. Learning-rate dose of BitFit and LoRA  (`running` since 2026-12-11, D2 settled 2026-12-12; `experiments/e7_tfsed_peft_dose`)
 - **Origin:** E6 interim. BitFit keeps locality but moves too little; LoRA with only ~0.3 M weights breaks it.
 - **Strong test:** BitFit at lr 3e-3 and 1e-2 (both scene sets), and E6's LoRA at lr 5e-5 (offset 0), 5 seeds.
 - **Pre-stated (README):** D1 PASS if a higher-lr BitFit meets E6's S1 and S2. D2: frozen − lora5e5 ≤ 0.02 means
   the damage tracks movement; ≥ 0.04 means q/v adaptation damages locality even at a small lr.
 - **Prior-work check (2026-12-11):** no BitFit-vs-LoRA lr comparison for feature distortion or localisation found;
   a CLIP forgetting study (arXiv 2402.09613) finds the reverse ordering for forgetting.
+- **D2 (2026-12-12): safe, damage tracks movement.** frozen − lora5e5 = −0.002 (per seed −0.003, +0.004, −0.007,
+  −0.006, −0.001); strong gain +0.012. BitFit 3e-3: safe on both sets (+0.005 / +0.013), strong +0.016 (S2 fails).
+  D1 waits for `bias1e2@0` (re-run after an out-of-memory failure); at offset 100 bias1e2 is safe (+0.011).
+
+### E8. Anchored full fine-tuning: L2-SP and feature distillation  (`running` since 2026-12-12, `experiments/e8_tfsed_anchor`)
+- **Origin:** E6 + E7. Damage tracks movement, yet every low-movement mode gains ≤ +0.016 strong IoU.
+- **Strong test:** full fine-tuning at lr 5e-5 with an L2-SP anchor (α = 1e-2, 1e-1, 1) or feature distillation to
+  the frozen token grid (β = 1, 10), both scene sets, 5 seeds; backbone movement recorded per run.
+- **Pre-stated (README):** A PASS if any mode meets E6's S1 and S2. M PASS if, under L2-SP, the weak IoU is ordered
+  sp0 ≥ sp1 ≥ sp2 ≥ ft and the movement is ordered sp0 < sp1 < sp2. F (feature vs weight anchor) descriptive.
+- **Prior-work check (2026-12-12):** L2-SP (arXiv 1802.01483); feature distillation in fine-tuning (arXiv
+  2205.14141). Neither tests weak-label localisation.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
