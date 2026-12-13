@@ -33,15 +33,16 @@ Scene sets are drawn by scene-seed offset (0 = E2 scenes, 100 / 200 = E3/E8 fres
 
 | Job | Checkpoint | Configs |
 |---|---|---|
-| confirm + dose | 10-10 | `sp1@300 sp1@400 sp3e1@0 sp3e2@0 sp3e1@100 sp3e2@100` |
-| replication | 16-16 | `frozen@0 sp1@0 frozen@100 sp1@100 ft@0 sp2@0` |
+| confirm + dose | 10-10 | `sp1@300 sp1@400 sp3e1@0 sp3e2@0 sp3e1@100 sp3e2@100 sp3e1@300 sp3e2@300` |
+| replication + dose | 16-16 | `frozen@0 sp1@0 frozen@100 sp1@100 ft@0 sp2@0 sp0@0 sp3e1@0 sp3e2@0` |
 | frozen anchors | 10-10 | `frozen@300 frozen@400` |
 | descriptive | 16-16 | `frozen@200 sp1@200` |
 | descriptive | 10-10 | `sp3e1@200 sp3e2@200` |
 
 Baselines: the frozen backbone on the same scenes and seeds (the reference for every criterion), unanchored
 fine-tuning (E2/E3, and `ft@0` on 16-16), E6 BitFit / LayerNorm-only, E7 low-lr LoRA. The 16-16 `ft@0` and `sp2@0`
-check that fine-tuning damage and the cliff also replicate on the second checkpoint.
+check that fine-tuning damage and the cliff also replicate on the second checkpoint; `sp0`, `sp3e1`, `sp3e2` give
+its dose curve. The tiny run (both modes, 16-16 checkpoint) passed before the full runs.
 
 ## Pre-stated criteria (written before any E9 result)
 
