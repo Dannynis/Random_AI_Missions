@@ -294,7 +294,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   (+0.051 / +0.056) and `lpft` (+0.057 / +0.062). S2: ln +0.013, bias +0.015 (FAIL); lora +0.024, lpft +0.047. No mode
   is both. LP-FT ends where full fine-tuning ends.
 
-### E7. Learning-rate dose of BitFit and LoRA  (`running` since 2026-12-11, D2 settled 2026-12-12; `experiments/e7_tfsed_peft_dose`)
+### E7. Learning-rate dose of BitFit and LoRA  (`done` 2026-12-13: D1 FAIL, D2 damage tracks movement; `experiments/e7_tfsed_peft_dose`, report `reports/2026-12-13-e8-tfsed-anchor`)
 - **Origin:** E6 interim. BitFit keeps locality but moves too little; LoRA with only ~0.3 M weights breaks it.
 - **Strong test:** BitFit at lr 3e-3 and 1e-2 (both scene sets), and E6's LoRA at lr 5e-5 (offset 0), 5 seeds.
 - **Pre-stated (README):** D1 PASS if a higher-lr BitFit meets E6's S1 and S2. D2: frozen − lora5e5 ≤ 0.02 means
@@ -304,8 +304,9 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **D2 (2026-12-12): safe, damage tracks movement.** frozen − lora5e5 = −0.002 (per seed −0.003, +0.004, −0.007,
   −0.006, −0.001); strong gain +0.012. BitFit 3e-3: safe on both sets (+0.005 / +0.013), strong +0.016 (S2 fails).
   D1 waits for `bias1e2@0` (re-run after an out-of-memory failure); at offset 100 bias1e2 is safe (+0.011).
+- **D1 (2026-12-13): FAIL.** BitFit 1e-2 is safe (+0.008 / +0.011) but its strong gain is +0.014 (3e-3: +0.016).
 
-### E8. Anchored full fine-tuning: L2-SP and feature distillation  (`running` since 2026-12-12, `experiments/e8_tfsed_anchor`)
+### E8. Anchored full fine-tuning: L2-SP and feature distillation  (`done` 2026-12-13: A FAIL, M FAIL; `experiments/e8_tfsed_anchor`, report `reports/2026-12-13-e8-tfsed-anchor`)
 - **Origin:** E6 + E7. Damage tracks movement, yet every low-movement mode gains ≤ +0.016 strong IoU.
 - **Strong test:** full fine-tuning at lr 5e-5 with an L2-SP anchor (α = 1e-3, 1e-2, 1e-1, 1) or feature distillation to
   the frozen token grid (β = 1, 10), both scene sets, 5 seeds; backbone movement recorded per run.
@@ -313,6 +314,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   sp0 ≥ sp1 ≥ sp2 ≥ sp3 ≥ ft and the movement is ordered sp0 < … < sp3. F (feature vs weight anchor) descriptive.
 - **Prior-work check (2026-12-12):** L2-SP (arXiv 1802.01483); feature distillation in fine-tuning (arXiv
   2205.14141). Neither tests weak-label localisation.
+- **Result (2026-12-13):** A FAIL: L2-SP α = 1 / 0.1 are safe (frozen − mode −0.008 / −0.017) with strong gain
+  +0.002 / +0.008; α = 0.01 / 0.001 lose 0.032 / 0.055. Distillation (β = 1, 10) loses 0.057 / 0.023 and gains nothing on
+  strong labels. M FAIL: movement is monotone in α, weak IoU is not (α = 0.1 > α = 1). F: the weight anchor beats the
+  feature anchor. Unexpected: α = 0.1 beats frozen by +0.014 to +0.017 on all three scene sets (5/5 seeds each),
+  clip mAP +0.03. Post hoc; confirmed in E9.
+
+### E9. A mild L2-SP anchor improves weak-label T-F localisation  (`running` since 2026-12-13, `experiments/e9_tfsed_mild_anchor`)
+- **Origin:** E8's post-hoc finding: L2-SP α = 0.1 is above frozen on 15/15 seed × scene-set pairs.
+- **Strong test:** α = 0.1 on a new scene set (offset 300); α = 0.03 and 0.3 to locate the peak; replication on a
+  second AST checkpoint with a 16 × 16 patch stride (coarser token grid), frozen vs α = 0.1, two scene sets; 5 seeds.
+- **Pre-stated (README):** W1 PASS if sp1 − frozen ≥ +0.01 weak IoU (mean, and > 0 on ≥ 4/5 seeds) at offset 300.
+  W2 PASS if the same holds on the second checkpoint at offsets 0 and 100. P (peak location) descriptive.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
