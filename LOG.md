@@ -2,6 +2,58 @@
 
 Newest entry first.
 
+## 2026-12-13 (daily orchestrator): E7 and E8 closed (no anchored mode is safe and useful); a mild L2-SP anchor beats frozen on weak labels; E9 launched to confirm it
+
+Start state: no lab jobs running. The E7 re-run and all four E8 jobs had finished. Others' jobs were left alone.
+
+### Results and verdicts
+- **E8 closed: A FAIL, M FAIL, F descriptive (the weight anchor beats the feature anchor).** Report
+  `reports/2026-12-13-e8-tfsed-anchor`, one figure. Paired by seed against frozen AST, weak head, E2 scenes / fresh set 1:
+  - L2-SP α = 1: −0.008 / −0.004, strong gain +0.002. α = 0.1: −0.017 / −0.014, strong gain +0.008.
+  - L2-SP α = 0.01: +0.032 / +0.037, strong +0.015. α = 0.001: +0.055 / +0.062, strong +0.032.
+  - Distillation β = 10: +0.023 / +0.026, β = 1: +0.057 / +0.061. Strong gain ≤ 0 for both.
+  - Movement is monotone in α (1.1e-4 → 9.9e-3) but the weak IoU is not: α = 0.1 > α = 1, so M fails as stated.
+  - Distillation moves the weights more than L2-SP α = 0.01 yet damages less: movement size predicts damage within a
+    method, not across methods.
+- **Unexpected (post hoc): L2-SP α = 0.1 beats frozen on all 15 seed × scene-set pairs** (+0.017, +0.014, +0.016 on three
+  scene sets), clip mAP +0.03, mask mass on target unchanged (0.73). E9 tests this with pre-stated criteria.
+- **E7 closed: D1 FAIL.** BitFit at lr 1e-2 stays safe (+0.008 / +0.011) but its strong gain is +0.014 (3e-3: +0.016).
+  D2 was settled on 2026-12-12 (damage tracks movement).
+
+### Launched
+- **E9 (`experiments/e9_tfsed_mild_anchor`), new.** The bench gained L2-SP modes `sp3e1` (α 0.3) and `sp3e2` (α 0.03).
+  - W1 PASS if L2-SP α = 0.1 beats frozen by ≥ +0.01 (mean, and > 0 on ≥ 4/5 seeds) on two new scene sets (300, 400).
+  - W2 PASS if the same holds on a second AST checkpoint (16 × 16 patch stride) on scene sets 0 and 100.
+  - P: the dose curve α ∈ {1, 0.3, 0.1, 0.03, 0.01, 0.001} on both checkpoints, descriptive.
+  - Tiny run on the second checkpoint passed (9.5 min). Full: two 48 GB GPUs (about 5 to 6 h each) and three small-GPU
+    jobs (frozen anchors for W1, descriptive third-set runs).
+- Prior work: L2-SP is evaluated on classification; SED fine-tuning of audio transformers (arXiv 2309.08153,
+  2408.00791) trains with frame labels. Nothing found on a weight anchor improving localisation from clip labels.
+- Random-Ideas `2026-12-13-ff-selfsup-contrastive`: label-free Forward-Forward on MNIST with a many-negatives softmax,
+  CPU-scale. B1 already covered Forward-Forward at scale, so it is not a GPU candidate.
+- Housekeeping: checkpoints of all finished runs deleted (the lab's run storage was over budget).
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E9 confirm+dose and E9 replication, both waiting in the queue at
+  session end). small = 3 (E9 frozen anchors for W1, and two descriptive runs).
+- **Check next:**
+  1. When the E9 jobs finish, run `e9_report.py` (the command is in `QUEUE.md`), settle W1 and W2, and write
+     `reports/<date>-e9-tfsed-mild-anchor` with the dose curve for both checkpoints (weak IoU and strong IoU vs α and
+     vs movement).
+  2. If W1 and W2 pass, the short paper has a positive method: "anchored fine-tuning on clip tags improves weak-label
+     T-F localisation; unanchored fine-tuning destroys it". Next steps would be a real annotated SED set and a
+     non-AST transformer.
+  3. If W1 fails, the E8 α = 0.1 gain was a property of those scene sets; report it as such.
+- **Needs the owner:**
+  - The TF-SED short-paper decision is still open. A real strongly labelled SED set (e.g. DESED) is the missing piece.
+  - Strong budget: still read as "2 running or queued"; the E9 strong jobs are about 6 h, so the strong GPUs will
+    likely sit idle for part of the night.
+  - A1: the listening test.
+- **Known problems:**
+  - Small GPUs are shared and can be partly occupied (E7 OOM on 2026-12-12). Three E9 small jobs share one machine.
+  - Two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-12 (daily orchestrator): E6 closed (no adaptation is both safe and useful); E7 D2: LoRA damage tracks movement; E8 (anchored fine-tuning) launched
 
 Start state: no lab jobs running. All E6 jobs had finished. The E7 job ended FAILED after 18.8 h. Others' jobs were left alone.
