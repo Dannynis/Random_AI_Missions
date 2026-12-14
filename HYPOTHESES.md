@@ -320,12 +320,17 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   feature anchor. Unexpected: α = 0.1 beats frozen by +0.014 to +0.017 on all three scene sets (5/5 seeds each),
   clip mAP +0.03. Post hoc; confirmed in E9.
 
-### E9. A mild L2-SP anchor improves weak-label T-F localisation  (`running` since 2026-12-13, `experiments/e9_tfsed_mild_anchor`)
+### E9. A mild L2-SP anchor improves weak-label T-F localisation  (`done` 2026-12-14: W1 PASS, W2 PASS; report `reports/2026-12-14-e9-tfsed-mild-anchor`)
 - **Origin:** E8's post-hoc finding: L2-SP α = 0.1 is above frozen on 15/15 seed × scene-set pairs.
 - **Strong test:** α = 0.1 on a new scene set (offset 300); α = 0.03 and 0.3 to locate the peak; replication on a
   second AST checkpoint with a 16 × 16 patch stride (coarser token grid), frozen vs α = 0.1, two scene sets; 5 seeds.
 - **Pre-stated (README):** W1 PASS if sp1 − frozen ≥ +0.01 weak IoU (mean, and > 0 on ≥ 4/5 seeds) at offset 300.
   W2 PASS if the same holds on the second checkpoint at offsets 0 and 100. P (peak location) descriptive.
+- **Result (2026-12-14):** W1 PASS (+0.014 / +0.013 on sets 300 / 400; one seed of set 300 re-running after a disk
+  failure). W2 PASS on AST 16-16 (+0.010, at the bar, and +0.011). α = 0.1 beats frozen on 39/39 seed × set pairs over both
+  checkpoints. P: the same dose curve on both checkpoints. It is flat and positive for α = 0.1 to 1, with a cliff between
+  0.03 and 0.01 (movement about 2 to 3e-3). Strong-label gain stays ≤ +0.015 at every safe α.
+- **Next:** replicate on a non-AST audio transformer and on real strongly labelled recordings (E10).
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
