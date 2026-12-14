@@ -23,6 +23,10 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      backbone weights of (w - w_pretrained)^2, alpha = 1e-3 / 1e-2 / 1e-1 / 1) | fd1 / fd10 (feature distillation: loss +
      beta * ||g - g0||^2 / ||g0||^2 on the final token grid, g0 from a frozen copy of the pretrained backbone, beta =
      1 / 10). E9 adds sp3e2 / sp3e1 (L2-SP, alpha = 3e-2 / 3e-1). Every mode that moves the backbone also records `move` = ||w - w0|| / ||w0|| over the backbone weights.
+     E10: E2_BACKBONE = audiomae (a ViT-B/16 pretrained by masked autoencoding on AudioSet and fine-tuned on
+     AudioSet-20k, timm weights read from $E2_MAE_FILE, default $HF_HOME/lab_data/audiomae/model.safetensors; same
+     128-bin filterbank and input scaling as AST; non-overlapping 16 x 16 patches give an 8-frequency x 25-time token
+     grid on the 4 s scenes). Modes ft / frozen and the L2-SP modes.
 
 Scenes, ground truth, heads, losses and metrics are E1's (`../e1_tfsed_real`), unchanged. The scenes are the same
 scenes as E1 (same generator and seeds); the builder additionally keeps the mixture waveform so that the
@@ -59,11 +63,12 @@ assert MODE in ("ft", "frozen", "scratch", "lr5e6", "top2", "top4", "attn", "mlp
 BASE_MODE = {"bias3e3": "bias", "bias1e2": "bias", "lora5e5": "lora",   # E7: same adaptation, other lr
              "sp3": "ft", "sp2": "ft", "sp1": "ft", "sp0": "ft", "fd1": "ft", "fd10": "ft",
              "sp3e2": "ft", "sp3e1": "ft"}.get(MODE, MODE)   # E8: anchored ft
+SP_MODES = ("sp3", "sp2", "sp1", "sp0", "sp3e2", "sp3e1")
 SP_ALPHA = {"sp3": 1e-3, "sp2": 1e-2, "sp1": 1e-1, "sp0": 1.0, "sp3e2": 3e-2, "sp3e1": 3e-1}.get(MODE, 0.0)   # E8 L2-SP strength
 FD_BETA = {"fd1": 1.0, "fd10": 10.0}.get(MODE, 0.0)                 # E8 feature-distillation weight
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
-assert BACKBONE in ("ast", "cnn14")
-assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2")
+assert BACKBONE in ("ast", "cnn14", "audiomae")
+assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2") or (BACKBONE == "audiomae" and MODE in SP_MODES)
 TOPK = {"top2": 2, "top4": 4}.get(MODE)   # fine-tune only the last k encoder blocks (+ final norm)
 AST = os.environ.get("E2_AST", "MIT/ast-finetuned-audioset-10-10-0.4593")
 ARMS = os.environ.get("E2_ARMS", "gwrp995_gate,gwrp995,gwrp99_gate,gwrp99,strong").split(",")
@@ -224,6 +229,44 @@ class ASTSeg(nn.Module):
         return self.dec(torch.cat([g, self.stem(x)], 1))
 
 
+class MAESeg(ASTSeg):
+    """ASTSeg with an AudioMAE ViT-B/16 (timm) as the backbone; same projection, stem and decoder. The backbone keeps
+    the attribute name `ast`, so parameter grouping, the L2-SP anchor, movement and frozen checkpointing are shared."""
+
+    def __init__(self, n_classes: int, mode: str):
+        nn.Module.__init__(self)
+        import timm
+        from safetensors.torch import load_file
+        path = os.environ.get("E2_MAE_FILE") or str(Path(os.environ["HF_HOME"]) / "lab_data" / "audiomae" / "model.safetensors")
+        self.ast = timm.create_model("vit_base_patch16_224", pretrained=False, img_size=(1024, 128), in_chans=1,
+                                     num_classes=527, global_pool="avg")
+        self.ast.load_state_dict(load_file(path))
+        self.ast.reset_classifier(0)                     # the AudioSet head is unused
+        self.w0 = {k: v.detach().clone() for k, v in self.ast.state_dict().items()} if mode != "frozen" else None
+        self.frozen = mode == "frozen"
+        if self.frozen:
+            self.ast.requires_grad_(False)
+        self.proj = nn.Conv2d(self.ast.embed_dim, 128, 1)
+        self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, padding=1), nn.GELU())
+        self.dec = nn.Sequential(nn.Conv2d(160, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, 64, 3, padding=1), nn.GroupNorm(8, 64), nn.GELU(),
+                                 nn.Conv2d(64, n_classes, 1))
+
+    def tokens(self, fb):
+        m = self.ast
+        t = fb.shape[1]
+        fb = F.pad(fb, (0, 0, 0, (-t) % 16))             # (B, frames, 128), frames padded to a multiple of 16
+        x = m.patch_embed.proj(fb[:, None])              # (B, H, time, 8 freq)
+        b, h, tp_, nf = x.shape
+        x = x.flatten(2).transpose(1, 2)                 # time-major tokens, as in AudioMAE
+        pos = m.pos_embed
+        grid = pos[:, 1:].reshape(1, 64, nf, h)[:, :tp_].reshape(1, tp_ * nf, h)
+        x = torch.cat([m.cls_token.expand(b, -1, -1) + pos[:, :1], x + grid], 1)
+        x = m.norm(m.blocks(m.norm_pre(x)))
+        x = m.fc_norm(x[:, 1:])
+        return x.reshape(b, tp_, nf, h).permute(0, 3, 1, 2)   # (B, H, time, freq)
+
+
 class LoRALinear(nn.Module):
     """y = W x + b + (alpha / r) * B A x, with W, b frozen; B starts at zero, so training starts at the backbone."""
 
@@ -314,7 +357,7 @@ class E2SED(tp.WeakSED):
         nn.Module.__init__(self)
         self.arm, self.spec = arm, tp.ARMS[arm]
         assert self.spec["pool"] in ("gwrp", "strong")
-        self.net = (CNN14Seg if BACKBONE == "cnn14" else ASTSeg)(n_classes, BASE_MODE if mode == MODE else mode)
+        self.net = {"cnn14": CNN14Seg, "audiomae": MAESeg}.get(BACKBONE, ASTSeg)(n_classes, BASE_MODE if mode == MODE else mode)
         self.gate_db = gate_db
 
     def forward(self, x, fb):
@@ -540,7 +583,7 @@ def collect():
     for k_, v_ in per_seed.items():   # E8: backbone movement ||w - w0|| / ||w0|| (absent for older results)
         a_, s_ = k_.split("|")
         v_["move"] = rs[(a_, int(s_))].get("move")
-    summ = dict(mode=MODE, backbone=AST if BACKBONE == "ast" else "panns_cnn14_16k", arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+    summ = dict(mode=MODE, backbone={"ast": AST, "cnn14": "panns_cnn14_16k", "audiomae": "audiomae_as2m_ft_as20k"}[BACKBONE], arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],
