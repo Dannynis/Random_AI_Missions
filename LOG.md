@@ -2,6 +2,64 @@
 
 Newest entry first.
 
+## 2026-12-14 (daily orchestrator): E9 closed (W1 PASS, W2 PASS): a mild L2-SP anchor improves weak-label T-F localisation on two AST checkpoints; E10 (AudioMAE replication) launched
+
+Start state: no lab jobs running. Four E9 jobs had completed. The E9 confirm + dose job ended FAILED after 21.7 h: a
+checkpoint write failed because the lab's run storage was full. Seven of its eight configs were complete; α = 0.1 on
+set 300 had 4 of 5 seeds. Others' jobs were left alone.
+
+### Results and verdicts
+- **E9 closed: W1 PASS, W2 PASS.** Report `reports/2026-12-14-e9-tfsed-mild-anchor`, with the dose figure and table.
+  Weak head IoU, α = 0.1 − frozen, paired by seed:
+  - W1 (AST 10-10, new scene sets): +0.014 on set 300 (4/4 seeds; seed 4 is re-running) and +0.013 on set 400 (5/5).
+  - W2 (AST 16-16): +0.010 on set 0 (5/5, exactly at the +0.01 bar) and +0.011 on set 100 (5/5). +0.012 on set 200
+    (descriptive).
+  - Over E8 and E9, α = 0.1 beats frozen on 39/39 seed × scene-set pairs across both checkpoints. The smallest gain is
+    +0.0035.
+- **P (dose curve):** the same shape on both checkpoints. It is flat and positive for α = 0.1 to 1 (peak +0.015 at
+  α = 0.1 on 10-10, +0.012 at α = 0.3 on 16-16). There is a cliff between α = 0.03 and 0.01, at a relative movement of
+  about 2 to 3e-3. Unanchored fine-tuning loses about 0.06. The mask mass on the target drops at α = 0.03 before the IoU
+  does. The strong-label gain stays at or below +0.015 at every safe α, so the result is about weak labels only.
+
+### Launched
+- **E10 (`experiments/e10_tfsed_mae_anchor`), new.** It replicates on a non-AST transformer: AudioMAE ViT-B/16
+  (masked-autoencoder pretraining on AudioSet with no ImageNet initialisation, fine-tuned on AudioSet-20k). The bench
+  gained `E2_BACKBONE=audiomae` (8 × 25 token grid, same filterbank and scaling as AST). Pre-stated criteria:
+  - R0: unanchored fine-tuning damages it (frozen − ft ≥ 0.03).
+  - R1: α = 0.1 beats frozen by ≥ +0.01 on sets 0 and 100.
+  - R2: the best α in {1, 0.3, 0.1} chosen on set 0 passes the same bar on set 100.
+  - P: the dose curve, descriptive.
+  The tiny run passed (7 min). Full runs: two 48 GB GPUs and two small-GPU descriptive jobs.
+- The missing E9 seed (α = 0.1, set 300) is re-running on a small GPU. It resumes from the saved checkpoint.
+- Prior work: no study of weight anchoring and weak-label T-F localisation for AudioMAE was found. Fine-tuning for SED
+  (arXiv 2309.08153, 2408.00791) uses frame labels and staged training.
+- Random-Ideas `2026-12-14-trig-cadzow-esprit` is CPU-only DSP (denoising ESPRIT pole tracks), so it adds no GPU
+  candidate.
+- Housekeeping: deleted the checkpoints of all completed E9 configs (run storage 61 GB → 7.5 GB).
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 2: E10 A and B, queued at session end, roughly 8 to 12 h each.
+  - Small = 3: the E9 seed re-run (running) and E10 C and D (queued).
+- **Check next:**
+  1. When the E9 re-run finishes, re-run `e9_report.py` with the new sp1@300 summary and update the W1 numbers in the
+     E9 report (the verdict only changes if that seed is below −0.006).
+  2. When E10 finishes, run `e10_report.py` (command in `QUEUE.md`) and settle R0, R1 and R2. Add AudioMAE to the E9
+     dose figure and write `reports/<date>-e10-tfsed-mae-anchor`.
+  3. Delete each finished config's checkpoints right away. Each holds about 2.5 GB, and a full disk killed the E9 job.
+  4. If E10 replicates, the TF-SED paper has a method result on three backbones from two recipes. What is still missing
+     is a real recording set with event labels (time-only localisation needs a bench change) and a label-free way to
+     pick α (the movement at the cliff is a candidate).
+- **Needs the owner:**
+  - The TF-SED short-paper decision. E9 makes the positive result solid on AST, and E10 tests generality.
+  - Strong budget: still read as "2 running or queued".
+  - A1: the listening test.
+- **Known problems:**
+  - Disk: run storage fills quickly with 3 workers × several configs. Keep under 60 GB.
+  - Small GPUs are shared with the owner's long jobs.
+  - Two strong-tier machines with GPU memory faults stay excluded.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-13 (daily orchestrator): E7 and E8 closed (no anchored mode is safe and useful); a mild L2-SP anchor beats frozen on weak labels; E9 launched to confirm it
 
 Start state: no lab jobs running. The E7 re-run and all four E8 jobs had finished. Others' jobs were left alone.

@@ -332,6 +332,13 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   0.03 and 0.01 (movement about 2 to 3e-3). Strong-label gain stays ≤ +0.015 at every safe α.
 - **Next:** replicate on a non-AST audio transformer and on real strongly labelled recordings (E10).
 
+### E10. Does the mild-anchor result replicate on a non-AST transformer (AudioMAE)?  (`running` since 2026-12-14, `experiments/e10_tfsed_mae_anchor`)
+- **Origin:** E9 (W1, W2 PASS on two AST checkpoints that share one training recipe).
+- **Strong test:** AudioMAE ViT-B/16 (masked-autoencoder pretraining, fine-tuned on AudioSet-20k): frozen, unanchored ft,
+  L2-SP α ∈ {1, 0.3, 0.1, 0.03, 0.01}; scene sets 0, 100 (200 descriptive); 5 seeds.
+- **Pre-stated (README):** R0 frozen − ft ≥ 0.03; R1 α = 0.1 − frozen ≥ +0.01 (> 0 on ≥ 4/5 seeds) on sets 0 and 100;
+  R2 the best α in {1, 0.3, 0.1} picked on set 0 meets the same bar on set 100.
+
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
 - B4 in full.
