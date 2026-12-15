@@ -2,6 +2,46 @@
 
 Newest entry first.
 
+## 2026-12-15 (daily orchestrator): compute unreachable all session; no verdicts, no launches; E11 (real recordings) drafted
+
+Start state: unknown. The compute side could not be reached for the whole session, so no job state was checked, no
+results were synced, and nothing was submitted. The last known state (2026-12-14) is still the working assumption:
+E10 A and B on the strong tier, and the E9 seed re-run plus E10 C and D on the small tier.
+
+### Results and verdicts
+- None today: no new results could be fetched.
+
+### Explored
+- Random-Ideas `2026-12-15-memory-balanced-swap` (PR #80): a class-balanced swap selector still loses to k-center.
+  Facility location beats k-center by +0.013 (5/5 seeds) at 20 per class on a small EMNIST encoder. Not a GPU candidate:
+  B8 already showed that with a foundation encoder a single class mean beats every real-exemplar memory. Noted under B8
+  in `HYPOTHESES.md`.
+- **E11 design draft (`experiments/e11_tfsed_desed`).** It tests the E9 mild-anchor result on real recordings with
+  human labels. Training uses the DESED weak set (clip tags only). Evaluation uses time stamps on the DESED real
+  validation set: PSDS1 and event F1 from the weak head's mask summed over frequency. Draft criteria:
+  - T0: frozen − ft ≥ +0.03 PSDS1.
+  - T1: α = 0.1 − frozen ≥ +0.02 PSDS1, and > 0 on ≥ 4/5 seeds.
+  - Prior work: DESED systems with pretrained transformers use strong or synthetic labels with staged training or
+    adapters (arXiv 2309.08153; DCASE 2023 Li et al.). No weight-anchor study on weak-label SED was found.
+
+### Handoff for the next session
+- **Running/queued:** unverified. Expected, per 2026-12-14: strong = 2 (E10 A, B), small = 3 (E9 seed re-run, E10 C,
+  D). The E10 jobs were estimated at 8 to 12 h each, so they have likely finished.
+- **Check next:**
+  1. Restore access first. Then check the queue and sync.
+  2. E9 seed re-run: re-run `e9_report.py` with the new summary and update the W1 numbers.
+  3. E10: run `e10_report.py`, settle R0, R1 and R2, and write `reports/<date>-e10-tfsed-mae-anchor`.
+  4. Delete the checkpoints of finished configs right away.
+  5. E11: add a clip-length parameter and time-only scoring (`psds_eval`, `sed_eval`) to the bench, fetch the DESED
+     weak and validation audio on the workstation, validate at tiny scale, and submit on the two strong GPUs.
+- **Needs the owner:**
+  - Access to the compute side was down all day. Please check the network or VPN path from the workstation.
+  - The TF-SED short-paper decision.
+  - Whether to fetch the DESED audio, which comes from its original web source and is partly unavailable.
+  - A1: the listening test.
+- **Known problems:** GPUs sat unsupervised for a day. If anything failed overnight, it was not resubmitted.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-14 (daily orchestrator): E9 closed (W1 PASS, W2 PASS): a mild L2-SP anchor improves weak-label T-F localisation on two AST checkpoints; E10 (AudioMAE replication) launched
 
 Start state: no lab jobs running. Four E9 jobs had completed. The E9 confirm + dose job ended FAILED after 21.7 h: a
