@@ -168,6 +168,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   one class mean (NCM) beats every real-exemplar memory up to 40/class (−0.020, 0/10 seeds). k-means centroids as
   memory reach 0.885, within 0.002 of storing every image; this multi-prototype result is already published (FeNeC,
   arXiv 2503.14301). No follow-up.
+- **Candidate considered 2026-12-15 (Random-Ideas PR #80): facility-location writes.** Facility location beats k-center
+  by +0.013 (5/5 seeds) at 20/class on the small EMNIST encoder and ties it at 5/class. Not built. With a foundation
+  encoder, B8 found that a single class mean beats every real-exemplar memory and k-means centroids nearly match storing
+  everything. That leaves no headroom for a better real-exemplar selector.
 
 ### C1. An LLM as the shared codebook for sentences vs the gist codec  (`done`: `reports/2026-12-01-c1-llm-sentence-codec` — L1 PASS, L2 FAIL, L3 FAIL)
 - **Origin:** Random-Ideas `sentence_expression/lossy/` (PRs #30, #48, #64). The best gist code is 20.8 digits
@@ -343,3 +347,10 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - Seeds and ablations for any Tier A/B experiment.
 - B4 in full.
 - Dataset-distillation label ablations (PRs #38, #50) on CIFAR-10.
+
+### E11. Does the mild anchor improve weak-label event localisation on real recordings (DESED)?  (`todo`, design draft `experiments/e11_tfsed_desed`)
+- **Why:** E3 to E10 score on mixed ESC-50 scenes. DESED has real domestic recordings with clip tags (weak set) and
+  human onset/offset labels (validation set), so it tests the E9 result on real data, on the time axis only.
+- **Criteria (draft):** T0 frozen − ft ≥ +0.03 PSDS1; T1 L2-SP α = 0.1 − frozen ≥ +0.02 PSDS1, > 0 on ≥ 4/5 seeds.
+- **Next:** build the clip-length and time-only scoring changes in the bench, fetch the data on the workstation, and
+  validate at tiny scale.
