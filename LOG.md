@@ -2,6 +2,51 @@
 
 Newest entry first.
 
+## 2026-12-16 (daily orchestrator): compute unreachable for a second day; no verdicts, no launches; E11 bench built and smoke-tested
+
+Start state: unknown. The compute side timed out all session (three tries), so no job state was checked, no results
+were synced and nothing was submitted. The last known state (2026-12-14) is still the working assumption.
+
+### Results and verdicts
+- None today: no new results could be fetched.
+
+### Explored and built
+- Random-Ideas `2026-12-16-horn-telephone-znorm` (PR #81): a telephone-like reference for the horn matcher's
+  descriptor Z-norm gives +1.8 / +4.0 points of held-out recall (only the second model on 3/3 seeds), and the
+  channel-aware same-horn constraint is a negative result. CPU-only threshold calibration, so no GPU candidate.
+- **E11 built (`experiments/e11_tfsed_desed`).** `e11_bench.py` reuses the E2 model, head, loss, optimiser and L2-SP
+  anchor unchanged and swaps in DESED data (10 s clips), plus time-only scoring.
+  - Scoring rules fixed before any result: the gated mask's maximum over frequency, median-filtered over 0.43 s, is the
+    frame score. PSDS1 uses `psds_eval` with 50 thresholds. Collar event F1 uses per-class thresholds chosen from clip
+    tags only, on a fixed 20 % weak split. Clip mAP and F1 are also reported.
+  - Validated end to end at tiny scale on a synthetic stand-in with the DESED file layout (`make_fake_desed.py`) and a
+    2-layer random AST on CPU. On ground-truth scores the metric code gives PSDS1 = 1.0 and event F1 = 1.0.
+  - Features are cached once and shared by all modes. Each seed resumes from its per-epoch checkpoint, and the
+    checkpoint is deleted when the seed's result is written.
+
+### Handoff for the next session
+- **Running/queued:** unverified for the second day. Expected per 2026-12-14: strong = 2 (E10 A, B) and small = 3
+  (E9 seed re-run, E10 C, D). All of them have most likely finished by now.
+- **Check next:**
+  1. Restore access. Check the queue and sync results.
+  2. E9 seed re-run: re-run `e9_report.py` and update the W1 numbers.
+  3. E10: run `e10_report.py`, settle R0 to R2, write the report, and delete the finished checkpoints.
+  4. E11, once the DESED audio is on disk:
+     - Run the tiny job on a small GPU with the full AST (check memory at batch 16 with 10 s inputs).
+     - Submit `E11_MODES="frozen ft sp1"` first, then the remaining α values.
+     - Add the weak-only CRNN baseline.
+- **Needs the owner:**
+  - Compute access has been down for two days. Please check the VPN or network path from the workstation.
+  - Whether to fetch the DESED audio. It comes from its original web sources, and some files are no longer
+    available. E11 is blocked on it.
+  - The TF-SED short-paper decision.
+  - A1: the listening test.
+- **Known problems:**
+  - The GPUs have been unsupervised for two days, so nothing that failed has been resubmitted.
+  - On the workstation, `sed_scores_eval` needs a C compiler, so E11 uses the pure-Python `psds_eval` and its own
+    collar F1.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-15 (daily orchestrator): compute unreachable all session; no verdicts, no launches; E11 (real recordings) drafted
 
 Start state: unknown. The compute side could not be reached for the whole session, so no job state was checked, no

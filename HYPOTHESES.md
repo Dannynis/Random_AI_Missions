@@ -348,7 +348,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - B4 in full.
 - Dataset-distillation label ablations (PRs #38, #50) on CIFAR-10.
 
-### E11. Does the mild anchor improve weak-label event localisation on real recordings (DESED)?  (`todo`, design draft `experiments/e11_tfsed_desed`)
+### E11. Does the mild anchor improve weak-label event localisation on real recordings (DESED)?  (`todo`, built and smoke-tested `experiments/e11_tfsed_desed`; waits on the DESED audio)
 - **Why:** E3 to E10 score on mixed ESC-50 scenes. DESED has real domestic recordings with clip tags (weak set) and
   human onset/offset labels (validation set), so it tests the E9 result on real data, on the time axis only.
 - **Criteria (draft):** T0 frozen − ft ≥ +0.03 PSDS1; T1 L2-SP α = 0.1 − frozen ≥ +0.02 PSDS1, > 0 on ≥ 4/5 seeds.
