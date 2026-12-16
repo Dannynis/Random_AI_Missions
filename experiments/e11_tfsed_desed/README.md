@@ -1,7 +1,10 @@
-# E11 (design draft): does the mild L2-SP anchor improve weak-label event localisation on real recordings?
+# E11: does the mild L2-SP anchor improve weak-label event localisation on real recordings?
 
-Status: **design draft, not built.** It follows E9 (`reports/2026-12-14-e9-tfsed-mild-anchor`) and E10. The code is
-written and validated at tiny scale before anything is submitted.
+Status: **built and smoke-tested (2026-12-16), not launched.** It follows E9 (`reports/2026-12-14-e9-tfsed-mild-anchor`)
+and E10. `e11_bench.py` and `run.sh` ran end to end at tiny scale on a synthetic stand-in with the DESED layout
+(`make_fake_desed.py`, a 2-layer random AST, CPU). The PSDS1 and event-F1 code returns 1.0 on ground-truth scores.
+Still to do before launch: the DESED audio on disk, a tiny run on a real GPU with the full AST (memory at batch 16
+with 10 s inputs), and the weak-only CRNN baseline.
 
 ## Why
 
@@ -35,9 +38,17 @@ give per-class frame activity.
 - Backbone: AST 10-10 (the E9 W1 checkpoint), plus AudioMAE if E10 replicates.
 - The E2–E10 weak head `gwrp995_gate` with the same training recipe (lr 5e-5, 15 epochs; L2-SP α/2 · Σ (w − w0)²).
 - Arms: `frozen`, `ft`, `sp1` (α 0.1), `sp3e1`, `sp0`, `sp3e2`, `sp2`. 5 seeds.
-- Frame activity: the class mask summed over frequency bins, then median-filtered, as in the DCASE baseline.
-- Metrics: PSDS scenario 1 (`psds_eval`); event-based F1 with a 200 ms onset collar (`sed_eval`), using thresholds
-  chosen on a 20 % split of the training clips; and clip-level macro F1.
+- Frame score (fixed before any result): the gated class mask's **maximum over frequency bins**, median-filtered over
+  27 frames (0.43 s at the 16 ms hop). Secondary score: the mean over frequency bins (`psds1_mean`). Detections at a
+  threshold are runs of frames above it.
+- Metrics:
+  - PSDS scenario 1 (`psds_eval`: dtc = gtc = 0.7, α_ct = 0, α_st = 1, max eFPR 100/h, 50 thresholds 0.01 to 0.99).
+  - Collar-based event F1, macro over classes (onset collar 200 ms, offset collar max(200 ms, 20 % of the event)).
+    Per-class thresholds use clip tags only: the frame-score threshold whose clip decision (any frame above it) has
+    the best clip F1 on a fixed 20 % split of the weak set. Event F1 at a fixed 0.5 is also reported.
+  - Clip mAP and clip macro F1 at 0.5.
+- Inputs: 10 s at 16 kHz. The head's log-mel grid is 625 × 64 (E1 front end, 16 ms hop). The backbone filterbank has
+  998 frames: 12 × 99 AST patches, or 8 × 63 AudioMAE patches. Batch 16 (32 in E2 to E10); lr and epochs unchanged.
 - Baselines:
   - The frozen backbone, which is the reference for every criterion.
   - A CRNN trained on the same weak set (weak-only DCASE-style baseline, equal labels).
