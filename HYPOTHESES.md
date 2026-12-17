@@ -347,6 +347,15 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   movements where AST gains. Clip mAP still rises (0.80 → 0.81). The positive anchor result is specific to the AST
   recipe; the fragility and the movement-dose relation generalise.
 
+### E12. Does anchored fine-tuning help localisation on a self-supervised AudioMAE (no label training)?  (`running` since 2026-12-17, `experiments/e12_tfsed_mae_ssl`)
+- **Origin:** E10. The anchor gain seen on AST is absent on label-fine-tuned AudioMAE. Post-hoc reading: that grid is
+  already as class-selective as clip tags can make it. E12 tests the reading on the same architecture before any label
+  training.
+- **Strong test:** self-supervised AudioMAE ViT-B/16: frozen, unanchored ft, L2-SP α ∈ {1, 0.3, 0.1, 0.03, 0.01};
+  scene sets 0 and 100 (200 descriptive); 5 seeds.
+- **Pre-stated (README):** best α picked on set 0. K1: it beats frozen by ≥ +0.01 weak IoU on set 100 (> 0 on ≥ 4/5
+  seeds). K2: it beats unanchored ft by the same bar.
+
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
 - B4 in full.

@@ -2,6 +2,55 @@
 
 Newest entry first.
 
+## 2026-12-17 (daily orchestrator): compute back; E10 closed (R0 PASS, R1 FAIL, R2 FAIL): the mild-anchor gain does not replicate on AudioMAE; E12 (self-supervised AudioMAE) launched
+
+Start state: the compute side was reachable again after two days down. No lab jobs were running. The E9 seed re-run and
+all four E10 jobs had completed. Others' jobs were left alone.
+
+### Results and verdicts
+- **E9 completed (W1 still PASS).** The re-run seed 4 of α = 0.1 on set 300 gives +0.016, so set 300 is +0.014 with
+  5/5 seeds. α = 0.1 now beats frozen on 40/40 seed × scene-set pairs on AST. Report and figure updated.
+- **E10 closed: R0 PASS, R1 FAIL, R2 FAIL.** Report `reports/2026-12-17-e10-tfsed-mae-anchor`, with a dose figure next
+  to the AST curves.
+  - R0: unanchored fine-tuning loses 0.069 weak IoU on AudioMAE, as on AST.
+  - R1: α = 0.1 − frozen = −0.003 / −0.002 on sets 0 / 100. R2: the selected α = 1 gives −0.001.
+  - No anchor strength beats the frozen AudioMAE. Weak IoU falls steadily as the anchor loosens, even at movements
+    where AST gains (−0.009 at 6.9e-4 movement, where AST 10-10 gains +0.015). Clip mAP still rises (0.80 → 0.81).
+  - Meaning: the positive anchor result is specific to the AST recipe. The fragility under fine-tuning and the
+    movement-dose relation hold on three backbones from two recipes.
+
+### Explored and launched
+- Random-Ideas `2026-12-17-gist-infill-decoder` (PR #82): a masked-LM repair step at decode time lets the gist codec
+  drop its encoder guard (+0.14 usable share). CPU-scale codec with small judges, so not a GPU candidate.
+- **E12 (`experiments/e12_tfsed_mae_ssl`), new.** It tests the post-hoc reading of E10 (a label-trained grid leaves
+  nothing for the anchor to add) on the same AudioMAE before any label training. The bench gained
+  `E2_MAE_VARIANT=pt`. Pre-stated criteria:
+  - K1: the best α (selected on set 0) beats frozen by ≥ +0.01 on set 100.
+  - K2: it also beats unanchored fine-tuning by ≥ +0.01.
+  - Prior work: frozen MAE-style audio encoders are known to trail fine-tuning (arXiv 2504.12880). No anchoring or
+    localisation study was found.
+  - The tiny run passed (10.5 min). Full runs: two 48 GB GPUs (sets 0 and 100: frozen, ft, α = 1, 0.3, 0.1) and three
+    11 GB GPUs (α = 0.03 and 0.01 on both sets, plus a descriptive set 200).
+- Housekeeping: deleted the checkpoints of the E9 re-run and all E10 jobs. Lab storage is 41 GB.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (E12 A, B, queued at session end, about 9 h each). Small = 3
+  (E12 C, D running; E pending).
+- **Check next:**
+  1. When E12 finishes, run `e12_report.py` (command in `QUEUE.md`) and settle K1 and K2. Add the curve to the E10
+     figure and write `reports/<date>-e12-tfsed-mae-ssl`.
+  2. Delete each finished config's checkpoints right away.
+  3. If K1 and K2 pass, the TF-SED story is "the anchor helps when the grid is not yet label-shaped". A natural next
+     test is AST from its ImageNet DeiT initialisation, before AudioSet training. If K1 fails, the gain is particular to
+     AST, and the write-up should lead with the fragility result.
+- **Needs the owner:**
+  - The TF-SED short-paper decision. E10 narrows the method claim to AST, and the general result is the fragility.
+  - Whether to fetch the DESED audio (from its original web sources, partly unavailable). E11 is still blocked on it.
+  - A1: the listening test.
+- **Known problems:** none new. Compute access dropped for two days (12-15, 12-16) and came back without any change on
+  this side.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-16 (daily orchestrator): compute unreachable for a second day; no verdicts, no launches; E11 bench built and smoke-tested
 
 Start state: unknown. The compute side timed out all session (three tries), so no job state was checked, no results
