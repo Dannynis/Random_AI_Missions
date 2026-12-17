@@ -330,18 +330,22 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   second AST checkpoint with a 16 × 16 patch stride (coarser token grid), frozen vs α = 0.1, two scene sets; 5 seeds.
 - **Pre-stated (README):** W1 PASS if sp1 − frozen ≥ +0.01 weak IoU (mean, and > 0 on ≥ 4/5 seeds) at offset 300.
   W2 PASS if the same holds on the second checkpoint at offsets 0 and 100. P (peak location) descriptive.
-- **Result (2026-12-14):** W1 PASS (+0.014 / +0.013 on sets 300 / 400; one seed of set 300 re-running after a disk
-  failure). W2 PASS on AST 16-16 (+0.010, at the bar, and +0.011). α = 0.1 beats frozen on 39/39 seed × set pairs over both
+- **Result (2026-12-14):** W1 PASS (+0.014 / +0.013 on sets 300 / 400, 5/5 seeds each; the re-run seed came in at
+  +0.016 on 2026-12-17). W2 PASS on AST 16-16 (+0.010, at the bar, and +0.011). α = 0.1 beats frozen on 40/40 seed × set pairs over both
   checkpoints. P: the same dose curve on both checkpoints. It is flat and positive for α = 0.1 to 1, with a cliff between
   0.03 and 0.01 (movement about 2 to 3e-3). Strong-label gain stays ≤ +0.015 at every safe α.
 - **Next:** replicate on a non-AST audio transformer and on real strongly labelled recordings (E10).
 
-### E10. Does the mild-anchor result replicate on a non-AST transformer (AudioMAE)?  (`running` since 2026-12-14, `experiments/e10_tfsed_mae_anchor`)
+### E10. Does the mild-anchor result replicate on a non-AST transformer (AudioMAE)?  (`done` 2026-12-17: R0 PASS, R1 FAIL, R2 FAIL; report `reports/2026-12-17-e10-tfsed-mae-anchor`)
 - **Origin:** E9 (W1, W2 PASS on two AST checkpoints that share one training recipe).
 - **Strong test:** AudioMAE ViT-B/16 (masked-autoencoder pretraining, fine-tuned on AudioSet-20k): frozen, unanchored ft,
   L2-SP α ∈ {1, 0.3, 0.1, 0.03, 0.01}; scene sets 0, 100 (200 descriptive); 5 seeds.
 - **Pre-stated (README):** R0 frozen − ft ≥ 0.03; R1 α = 0.1 − frozen ≥ +0.01 (> 0 on ≥ 4/5 seeds) on sets 0 and 100;
   R2 the best α in {1, 0.3, 0.1} picked on set 0 meets the same bar on set 100.
+- **Result (2026-12-17):** R0 PASS (unanchored ft loses 0.069, as on AST). R1 FAIL (α = 0.1: −0.003 / −0.002) and
+  R2 FAIL (α = 1: −0.001): no anchor beats frozen AudioMAE, and weak IoU falls steadily as the anchor loosens, even at
+  movements where AST gains. Clip mAP still rises (0.80 → 0.81). The positive anchor result is specific to the AST
+  recipe; the fragility and the movement-dose relation generalise.
 
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.

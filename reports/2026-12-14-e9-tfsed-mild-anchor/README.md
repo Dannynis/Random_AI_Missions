@@ -24,18 +24,17 @@ scene set. Movement is ‖w − w0‖/‖w0‖. Each config trained on one GPU (
 
 | Criterion | Checkpoint | Scene set | mean | per seed | verdict |
 |---|---|---|---|---|---|
-| W1 | AST 10-10 | 300 (new) | **+0.014** | +0.018 +0.013 +0.017 +0.009 (seed 4 pending) | pass |
+| W1 | AST 10-10 | 300 (new) | **+0.014** | +0.018 +0.013 +0.017 +0.009 +0.016 | pass |
 | W1 | AST 10-10 | 400 (new) | **+0.013** | +0.016 +0.016 +0.012 +0.014 +0.010 | pass |
 | W2 | AST 16-16 | 0 | **+0.010** | +0.011 +0.011 +0.008 +0.012 +0.008 | pass (at the bar) |
 | W2 | AST 16-16 | 100 | **+0.011** | +0.011 +0.009 +0.009 +0.009 +0.014 | pass |
 
-- **W1 PASS.** One seed of α = 0.1 on set 300 was lost when a checkpoint write failed (out of disk) and is being
-  re-run. The other four seeds pass. The verdict holds unless the missing seed is below −0.006.
+- **W1 PASS**, 5/5 seeds on both new sets. (Seed 4 of α = 0.1 on set 300 was lost when a checkpoint write failed and
+  was re-run from its saved checkpoint: +0.016. Added 2026-12-17.)
 - **W2 PASS**, but only just on set 0 (+0.0100 against a bar of +0.01). Every one of the 10 paired seeds is positive,
   so the sign is solid. The size is a little smaller than on 10-10. On the descriptive third set (200) the 16-16 gain is
   +0.012.
-- Across all scene sets and both checkpoints, α = 0.1 beats frozen on **39/39** seed × scene-set pairs (E8 plus E9, the
-  pending seed excluded). The smallest single gain is +0.0035.
+- Across all scene sets and both checkpoints, α = 0.1 beats frozen on **40/40** seed × scene-set pairs (E8 plus E9). The smallest single gain is +0.0035.
 
 ### Dose curve (P, descriptive)
 
