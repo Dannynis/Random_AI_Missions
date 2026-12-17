@@ -23,6 +23,8 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      backbone weights of (w - w_pretrained)^2, alpha = 1e-3 / 1e-2 / 1e-1 / 1) | fd1 / fd10 (feature distillation: loss +
      beta * ||g - g0||^2 / ||g0||^2 on the final token grid, g0 from a frozen copy of the pretrained backbone, beta =
      1 / 10). E9 adds sp3e2 / sp3e1 (L2-SP, alpha = 3e-2 / 3e-1). Every mode that moves the backbone also records `move` = ||w - w0|| / ||w0|| over the backbone weights.
+     E12: E2_MAE_VARIANT = pt swaps in the self-supervised AudioMAE checkpoint (no label fine-tuning), weights from
+     $E2_MAE_FILE or $HF_HOME/lab_data/audiomae_pt/model.safetensors.
      E10: E2_BACKBONE = audiomae (a ViT-B/16 pretrained by masked autoencoding on AudioSet and fine-tuned on
      AudioSet-20k, timm weights read from $E2_MAE_FILE, default $HF_HOME/lab_data/audiomae/model.safetensors; same
      128-bin filterbank and input scaling as AST; non-overlapping 16 x 16 patches give an 8-frequency x 25-time token
@@ -67,6 +69,8 @@ SP_MODES = ("sp3", "sp2", "sp1", "sp0", "sp3e2", "sp3e1")
 SP_ALPHA = {"sp3": 1e-3, "sp2": 1e-2, "sp1": 1e-1, "sp0": 1.0, "sp3e2": 3e-2, "sp3e1": 3e-1}.get(MODE, 0.0)   # E8 L2-SP strength
 FD_BETA = {"fd1": 1.0, "fd10": 10.0}.get(MODE, 0.0)                 # E8 feature-distillation weight
 BACKBONE = os.environ.get("E2_BACKBONE", "ast")
+MAE_VARIANT = os.environ.get("E2_MAE_VARIANT", "ft20k")   # audiomae only: ft20k (E10) | pt (E12)
+assert MAE_VARIANT in ("ft20k", "pt")
 assert BACKBONE in ("ast", "cnn14", "audiomae")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2") or (BACKBONE == "audiomae" and MODE in SP_MODES)
 TOPK = {"top2": 2, "top4": 4}.get(MODE)   # fine-tune only the last k encoder blocks (+ final norm)
@@ -237,9 +241,11 @@ class MAESeg(ASTSeg):
         nn.Module.__init__(self)
         import timm
         from safetensors.torch import load_file
-        path = os.environ.get("E2_MAE_FILE") or str(Path(os.environ["HF_HOME"]) / "lab_data" / "audiomae" / "model.safetensors")
+        pt = MAE_VARIANT == "pt"     # E12: the self-supervised checkpoint (no AudioSet labels): token pool, final norm
+        sub = "audiomae_pt" if pt else "audiomae"
+        path = os.environ.get("E2_MAE_FILE") or str(Path(os.environ["HF_HOME"]) / "lab_data" / sub / "model.safetensors")
         self.ast = timm.create_model("vit_base_patch16_224", pretrained=False, img_size=(1024, 128), in_chans=1,
-                                     num_classes=527, global_pool="avg")
+                                     num_classes=0 if pt else 527, global_pool="token" if pt else "avg")
         self.ast.load_state_dict(load_file(path))
         self.ast.reset_classifier(0)                     # the AudioSet head is unused
         self.w0 = {k: v.detach().clone() for k, v in self.ast.state_dict().items()} if mode != "frozen" else None
@@ -583,7 +589,7 @@ def collect():
     for k_, v_ in per_seed.items():   # E8: backbone movement ||w - w0|| / ||w0|| (absent for older results)
         a_, s_ = k_.split("|")
         v_["move"] = rs[(a_, int(s_))].get("move")
-    summ = dict(mode=MODE, backbone={"ast": AST, "cnn14": "panns_cnn14_16k", "audiomae": "audiomae_as2m_ft_as20k"}[BACKBONE], arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+    summ = dict(mode=MODE, backbone={"ast": AST, "cnn14": "panns_cnn14_16k", "audiomae": {"ft20k": "audiomae_as2m_ft_as20k", "pt": "audiomae_as2m"}[MAE_VARIANT]}[BACKBONE], arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],
