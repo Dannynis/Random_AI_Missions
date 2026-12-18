@@ -25,6 +25,10 @@ env: E2_MODE = ft (pretrained, fine-tuned; default) | frozen (pretrained, backbo
      1 / 10). E9 adds sp3e2 / sp3e1 (L2-SP, alpha = 3e-2 / 3e-1). Every mode that moves the backbone also records `move` = ||w - w0|| / ||w0|| over the backbone weights.
      E12: E2_MAE_VARIANT = pt swaps in the self-supervised AudioMAE checkpoint (no label fine-tuning), weights from
      $E2_MAE_FILE or $HF_HOME/lab_data/audiomae_pt/model.safetensors.
+     E13: E2_AST_INIT = deit builds the AST architecture of E2_AST but initialises it from ImageNet DeiT-B/16-384
+     (distilled) as in the AST paper (patch kernel summed over RGB, 24 x 24 position grid interpolated in time and
+     centre-cropped in frequency; no audio training). Weights from $E2_DEIT_FILE or
+     $HF_HOME/lab_data/deit_b384/model.safetensors.
      E10: E2_BACKBONE = audiomae (a ViT-B/16 pretrained by masked autoencoding on AudioSet and fine-tuned on
      AudioSet-20k, timm weights read from $E2_MAE_FILE, default $HF_HOME/lab_data/audiomae/model.safetensors; same
      128-bin filterbank and input scaling as AST; non-overlapping 16 x 16 patches give an 8-frequency x 25-time token
@@ -73,6 +77,8 @@ MAE_VARIANT = os.environ.get("E2_MAE_VARIANT", "ft20k")   # audiomae only: ft20k
 assert MAE_VARIANT in ("ft20k", "pt")
 assert BACKBONE in ("ast", "cnn14", "audiomae")
 assert BACKBONE == "ast" or MODE in ("ft", "frozen", "top2") or (BACKBONE == "audiomae" and MODE in SP_MODES)
+AST_INIT = os.environ.get("E2_AST_INIT", "audioset")   # ast only: audioset (default) | deit (E13: ImageNet DeiT, no audio training)
+assert AST_INIT in ("audioset", "deit") and (AST_INIT == "audioset" or BACKBONE == "ast")
 TOPK = {"top2": 2, "top4": 4}.get(MODE)   # fine-tune only the last k encoder blocks (+ final norm)
 AST = os.environ.get("E2_AST", "MIT/ast-finetuned-audioset-10-10-0.4593")
 ARMS = os.environ.get("E2_ARMS", "gwrp995_gate,gwrp995,gwrp99_gate,gwrp99,strong").split(",")
@@ -152,6 +158,32 @@ def build():
               flush=True)
 
 
+def deit_to_ast(ast) -> dict:
+    """E13: map ImageNet DeiT-B/16-384 (distilled, HF layout) onto the AST encoder, following the AST paper's recipe."""
+    from safetensors.torch import load_file
+    path = os.environ.get("E2_DEIT_FILE") or str(Path(os.environ["HF_HOME"]) / "lab_data" / "deit_b384" / "model.safetensors")
+    src = {k[len("deit."):]: v for k, v in load_file(path).items() if k.startswith("deit.")}
+    out = ast.state_dict()
+    for k in out:
+        if k == "embeddings.patch_embeddings.projection.weight":
+            out[k] = src[k].sum(1, keepdim=True)                       # (H, 3, 16, 16) -> (H, 1, 16, 16), summed as in AST
+        elif k == "embeddings.position_embeddings":
+            c = ast.config
+            nf = (c.num_mel_bins - c.patch_size) // c.frequency_stride + 1
+            nt = (c.max_length - c.patch_size) // c.time_stride + 1
+            pe = src[k]                                                 # (1, 2 + 24 * 24, H)
+            g = int(round((pe.shape[1] - 2) ** 0.5))
+            grid = pe[:, 2:].reshape(1, g, g, -1).permute(0, 3, 1, 2)  # (1, H, 24, 24)
+            grid = F.interpolate(grid, size=(g, nt), mode="bilinear", align_corners=False) if nt > g else grid[..., :nt]
+            f0 = g // 2 - nf // 2
+            grid = grid[:, :, f0:f0 + nf] if nf <= g else F.interpolate(grid, size=(nf, nt), mode="bilinear", align_corners=False)
+            out[k] = torch.cat([pe[:, :2], grid.flatten(2).transpose(1, 2)], 1)   # frequency-major, as AST
+        else:
+            assert k in src and src[k].shape == out[k].shape, f"DeiT key missing or mismatched: {k}"
+            out[k] = src[k]
+    return out
+
+
 class ASTSeg(nn.Module):
     """Audio-transformer encoder on its own filterbank + a light decoder at the E1 mask resolution.
 
@@ -164,6 +196,9 @@ class ASTSeg(nn.Module):
         from transformers import ASTConfig, ASTModel
         if mode == "scratch":
             self.ast = ASTModel(ASTConfig.from_pretrained(AST))
+        elif AST_INIT == "deit":
+            self.ast = ASTModel(ASTConfig.from_pretrained(AST))
+            self.ast.load_state_dict(deit_to_ast(self.ast))
         else:
             self.ast = ASTModel.from_pretrained(AST)
         # pretrained weights (CPU copy) for the E8 movement statistic; taken before any checkpoint is loaded
@@ -589,7 +624,7 @@ def collect():
     for k_, v_ in per_seed.items():   # E8: backbone movement ||w - w0|| / ||w0|| (absent for older results)
         a_, s_ = k_.split("|")
         v_["move"] = rs[(a_, int(s_))].get("move")
-    summ = dict(mode=MODE, backbone={"ast": AST, "cnn14": "panns_cnn14_16k", "audiomae": {"ft20k": "audiomae_as2m_ft_as20k", "pt": "audiomae_as2m"}[MAE_VARIANT]}[BACKBONE], arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
+    summ = dict(mode=MODE, backbone={"ast": AST if AST_INIT == "audioset" else "ast_arch_deit_b384_init", "cnn14": "panns_cnn14_16k", "audiomae": {"ft20k": "audiomae_as2m_ft_as20k", "pt": "audiomae_as2m"}[MAE_VARIANT]}[BACKBONE], arms=ARMS, scene_seed_offset=sc.SCENE_SEED_OFFSET, n_results=len(rs), tiny=TINY, epochs=EPOCHS, n=N, criteria=crit,
                 table=table, per_class_iou=per_class, per_seed=per_seed)
     (OUT / "summary.json").write_text(json.dumps(summ, indent=1, default=float))
     print(json.dumps(dict(mode=MODE, n=len(rs), Q1=crit["Q1_beats_energy"]["pass_"], Q2=crit["Q2_gap_halved"]["pass_"],

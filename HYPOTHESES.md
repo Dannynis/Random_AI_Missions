@@ -356,6 +356,15 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Pre-stated (README):** best α picked on set 0. K1: it beats frozen by ≥ +0.01 weak IoU on set 100 (> 0 on ≥ 4/5
   seeds). K2: it beats unanchored ft by the same bar.
 
+### E13. Does anchored fine-tuning help localisation on AST before any audio training (ImageNet DeiT init)?  (`todo`, built and smoke-tested 2026-12-18, `experiments/e13_tfsed_ast_deit`)
+- **Origin:** E9 and E10. Is the E9 anchor gain a property of the AST architecture and recipe, or of its AudioSet-trained
+  token grid? It is the AST counterpart of E12.
+- **Strong test:** the E9 AST architecture initialised from ImageNet DeiT-B/16-384 as in the AST paper, with no audio
+  training. Arms: frozen, unanchored ft, L2-SP α ∈ {1, 0.3, 0.1, 0.03, 0.01}. Scene sets 0 and 100 (200 descriptive),
+  5 seeds.
+- **Pre-stated (README):** the best α is picked on set 0. J1: it beats frozen by ≥ +0.01 weak IoU on set 100 (> 0 on
+  ≥ 4/5 seeds). J2: it beats unanchored ft by the same bar.
+
 ## Tier C: cheap sweeps
 - Seeds and ablations for any Tier A/B experiment.
 - B4 in full.
