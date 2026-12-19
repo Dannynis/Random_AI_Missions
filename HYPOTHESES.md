@@ -347,7 +347,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   movements where AST gains. Clip mAP still rises (0.80 → 0.81). The positive anchor result is specific to the AST
   recipe; the fragility and the movement-dose relation generalise.
 
-### E12. Does anchored fine-tuning help localisation on a self-supervised AudioMAE (no label training)?  (`running` since 2026-12-17, `experiments/e12_tfsed_mae_ssl`)
+### E12. Does anchored fine-tuning help localisation on a self-supervised AudioMAE (no label training)?  (`done` 2026-12-19: K1 PASS, K2 PASS; report `reports/2026-12-19-e12-tfsed-mae-ssl`)
 - **Origin:** E10. The anchor gain seen on AST is absent on label-fine-tuned AudioMAE. Post-hoc reading: that grid is
   already as class-selective as clip tags can make it. E12 tests the reading on the same architecture before any label
   training.
@@ -355,8 +355,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   scene sets 0 and 100 (200 descriptive); 5 seeds.
 - **Pre-stated (README):** best α picked on set 0. K1: it beats frozen by ≥ +0.01 weak IoU on set 100 (> 0 on ≥ 4/5
   seeds). K2: it beats unanchored ft by the same bar.
+- **Result:** α = 0.03 was selected on set 0 (+0.010). On set 100 it beats frozen by +0.012 (5/5 seeds) and unanchored
+  ft by +0.063 (5/5). Every α in {1, ..., 0.01} beats frozen. Against movement the curve lies on the AST curves. The
+  best anchored model (0.227) still trails the frozen label-fine-tuned AudioMAE (0.245).
 
-### E13. Does anchored fine-tuning help localisation on AST before any audio training (ImageNet DeiT init)?  (`todo`, built and smoke-tested 2026-12-18, `experiments/e13_tfsed_ast_deit`)
+### E13. Does anchored fine-tuning help localisation on AST before any audio training (ImageNet DeiT init)?  (`todo`, on hold: the weak-label line is closed pending the owner; built and smoke-tested 2026-12-18, `experiments/e13_tfsed_ast_deit`)
 - **Origin:** E9 and E10. Is the E9 anchor gain a property of the AST architecture and recipe, or of its AudioSet-trained
   token grid? It is the AST counterpart of E12.
 - **Strong test:** the E9 AST architecture initialised from ImageNet DeiT-B/16-384 as in the AST paper, with no audio
