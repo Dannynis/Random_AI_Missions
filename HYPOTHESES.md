@@ -200,6 +200,15 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
   help only weak-prior students (the MLP) at low IPC. Closed.
 
+### D1b. Does redrawing the random kernel regularise KRR label learning?  (`running` since 2026-12-19, `experiments/d1b_krr_redraw`)
+- **Origin:** D1 and Random-Ideas PR #84 (an exact, noise-free MLP-NNGP kernel gave worse labels than its
+  random-feature version on MNIST, although its own KRR predictor was more accurate).
+- **Strong test:** CIFAR-10/100, IPC 10, D1's images, students and training. Only the kernel sampling changes:
+  fresh 2 nets per step (D1), 32 / 4 / 1 fixed pairs, and fresh 8 nets per step. 10 paired runs per cell.
+- **Pre-stated (README):** R1: fresh2 beats fixed1 by ≥ 1 pt (≥ 8/10 wins) on ≥ 3 of 4 students, on both datasets.
+  R2: the student-mean accuracy does not decrease from fixed1 to pool4 to pool32 to fresh2.
+- **Line:** D1 line, follow-up 1 of 3.
+
 ### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
   from 0.257 to 0.517, and the ungated head was no better than a class-blind energy control. GWRP 0.9 was a hidden
