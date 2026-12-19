@@ -2,6 +2,74 @@
 
 Newest entry first.
 
+## 2026-12-19 (daily orchestrator): E12 closed (K1 PASS, K2 PASS): the mild anchor helps on the self-supervised AudioMAE; D1b (kernel redraw in KRR label learning) launched; strong GPUs left empty
+
+Start state: the compute side was reachable again. No lab jobs were running. All six E12 jobs had completed. Others'
+jobs were left alone.
+
+### Results and verdicts
+- **E12 closed: K1 PASS, K2 PASS.** Report `reports/2026-12-19-e12-tfsed-mae-ssl`, with a dose figure that puts the
+  self-supervised AudioMAE next to E10 and the two AST checkpoints.
+  - The selected α = 0.03 (picked on set 0, +0.010) beats frozen by **+0.012** weak IoU on set 100 (5/5 seeds).
+  - It beats unanchored fine-tuning by **+0.063** (5/5).
+  - Every α from 1 to 0.01 beats frozen on both sets. Unanchored fine-tuning loses 0.051.
+  - Against movement, the curve lies on the AST curves (about +0.01 between 2e-4 and 1.3e-3). The label-fine-tuned
+    AudioMAE of E10 stays below zero over the same range.
+  - Limit: the best anchored self-supervised model (0.227) still trails the *frozen* label-fine-tuned AudioMAE (0.245).
+  - Meaning: the post-hoc reading of E10 holds. The anchor helps unless the grid has already been shaped by label
+    fine-tuning on this architecture. The method claim is "depends on the pretraining stage", not "AST only".
+- Housekeeping: deleted the E12 checkpoints. Also deleted the per-config checkpoint folders of E10 (37 GB) and E9.
+  The 12-17 clean-up had missed them because it removed only the top-level checkpoint folders. Lab storage is 1.2 GB.
+
+### Explored and launched
+- Random-Ideas `2026-12-19-dd-krr-kernel` (PR #84), MNIST: MLP-family kernels do not make better labels for the MLP
+  student. An exact, noise-free MLP-NNGP kernel makes *worse* labels than its random-feature version (−2.1 to −2.7 pt
+  on all students), even though its own KRR predictor is more accurate. The run read this as regularisation from
+  redrawing the random features, but did not test it.
+- **D1b (`experiments/d1b_krr_redraw`), new. It is the first follow-up on the D1 line, the only follow-up launched today.**
+  - It tests that reading on CIFAR-10/100 at IPC 10, using D1's images, students and training. Only the kernel sampling
+    during label learning changes:
+    - fresh 2 nets per step (the D1 recipe)
+    - 32, 4 or 1 fixed pairs, cycled
+    - fresh 8 nets per step (lower per-step noise)
+  - It also logs a KRR self-check under the label set's own kernels against new kernels.
+  - Pre-stated criteria:
+    - R1: fresh2 beats fixed1 by ≥ 1 pt (≥ 8/10 wins) on ≥ 3 of 4 students, on both datasets.
+    - R2: the student-mean accuracy does not decrease from fixed1 to pool4 to pool32 to fresh2.
+  - Prior work: RFAD (arXiv 2210.12067) and FRePo (arXiv 2206.00719, a model pool against memorising one network).
+    Neither isolates the number of distinct kernels in label-only learning, or its effect on transfer across students.
+  - The tiny run passed in under 2 minutes. Full runs: one small GPU per dataset, about 12 to 15 h.
+- **Strong GPUs: left empty on purpose.**
+  - No `todo` hypothesis or open-line follow-up needs a model of about 1 B parameters or more, or a run above 11 GB or
+    6 h. Each open line was checked:
+    - B2, B3 and B5 are covered by prior work.
+    - A3 is a clean negative, and a larger generator did not help.
+    - C1 is settled, and a larger coder buys one or two bits.
+    - D1b, B1, B4 and B8 use small models.
+  - The only ready experiment that would qualify (by run length) is E13, which is on a closed line.
+- E13 was not submitted (weak-label line closed by the owner rule of 2026-12-18).
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 0.
+  - Small = 2: D1b CIFAR-10 and CIFAR-100, running, about 12 to 15 h each.
+- **Check next:**
+  1. When D1b finishes, read each job's `summary.json`, settle R1 and R2 per dataset, and report R3 (fresh8) and the
+     KRR self-check. Write `reports/<date>-d1b-krr-redraw` and delete the checkpoints.
+  2. Strong-GPU candidates: look for a new direction that truly needs a large model. Leave the slots empty until one
+     is designed and tiny-tested.
+  3. One small slot is free. Allowed: one follow-up per open line per day (B1 has one left; B4, B8, C1 and A3 have three each).
+- **Needs the owner:**
+  - **Weak-label T-F line (E1-E13, closed).** The case for continuing: E12 turned the method claim from "AST only" into
+    "the anchor helps unless the grid is already label-fine-tuned". E13 (AST from ImageNet DeiT, built and
+    smoke-tested) is the one missing control. It needs two strong GPUs for about 10 h, and a short paper could then
+    report the fragility result and the conditional anchor result together.
+  - The TF-SED short-paper decision.
+  - Whether to fetch the DESED audio for E11.
+  - **A1 watermark line (closed).** The listening test.
+- **Known problems:** none new. Compute access worked all session today.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-18 (daily orchestrator): compute unreachable again; no verdicts, no launches; E13 (AST from ImageNet DeiT, no audio training) built and smoke-tested
 
 Start state: unknown. The compute side timed out on every try (five over the session), while the rest of the network
