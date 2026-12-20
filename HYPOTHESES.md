@@ -51,6 +51,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Strong test:** LoRA-tuned LLM emitting weight deltas for tabular tasks from an SCM prior, versus TabPFN,
   logistic regression, the fitted scaffold, and in-context prompting of the same LLM. Held-out real datasets (OpenML-CC18).
 - **Pass:** generator beats the scaffold and in-context baseline on held-out real datasets.
+- **Candidate considered 2026-12-20: open-weight LLMs writing network weights directly ("weight-space programming").**
+  Not built: crowded and already negative for open weights. WeightBench (arXiv 2611.18553) scores the one open-weight
+  model at 0.000 on its write track against 0.83 for the best closed model. A replication (arXiv 2611.21449) has
+  a 27B open model averaging under 5 on three MinAtar games against about 450 for the best closed model. A local
+  7B to 32B ladder would repeat that floor. Revisit only if the owner wants it for their own work on this topic.
 
 ## Tier B: scale checks that settle open questions
 
@@ -208,6 +213,22 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Pre-stated (README):** R1: fresh2 beats fixed1 by ≥ 1 pt (≥ 8/10 wins) on ≥ 3 of 4 students, on both datasets.
   R2: the student-mean accuracy does not decrease from fixed1 to pool4 to pool32 to fresh2.
 - **Line:** D1 line, follow-up 1 of 3.
+- **Interim (2026-12-20, CIFAR-10; report `reports/2026-12-20-d1b-krr-redraw`):** R1 PASS (fresh2 − fixed1 +1.0 to
+  +2.1 pt, 9-10/10 wins; 3 of 4 students clear the 1 pt bar, the ViT is at +0.99). R2 PASS (student mean 31.1 → 32.3 →
+  32.5 → 32.7). R3: `fresh8` is *worse* than `fresh2` on every student (−0.5 to −1.9 pt) and no better than `fixed1`
+  on ResNet-18 and the MLP, so kernel diversity alone is not the cause. CIFAR-100 is still running.
+
+### D1c. Is the per-step noise of the random-feature kernel acting as a ridge?  (`running` since 2026-12-20, `experiments/d1c_krr_noise`)
+- **Origin:** D1b's R3 on CIFAR-10 and Random-Ideas PR #84: a less noisy kernel gives an equally accurate KRR
+  predictor but larger labels that transfer worse.
+- **Strong test:** CIFAR-10/100, IPC 10, D1's images; ConvNet, ViT and MLP students. Every arm redraws the nets each
+  step: 1, 2 or 8 nets per kernel at ridge 1e-3, 8 nets at ridge 1e-2 and 1e-1, 2 nets at ridge 1e-2 (descriptive).
+- **Pre-stated (README):** N1: student mean ordered fresh1 ≥ fresh2 ≥ fresh8, and fresh1 beats fresh8 by ≥ 1 pt
+  (≥ 8/10 wins) on ≥ 2 of 3 students. N2: the selected ridge variant of fresh8 recovers at least half of the
+  fresh2 − fresh8 gap on ≥ 2 of 3 students. Per dataset.
+- **Prior work:** implicit ridge of random-feature models in regression (arXiv 2002.08404); not tested for labels
+  learned through the kernel.
+- **Line:** D1 line, follow-up 2 of 3.
 
 ### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU

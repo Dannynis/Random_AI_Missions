@@ -68,4 +68,4 @@ Small models only (ConvNet-128 kernels, students ≤ 3 M parameters). One 11 GB 
 ## Reproduce
 
 `D1_DATASETS=cifar10 ./run.sh` (and `cifar100`), with `RUN_DIR` and `LAB_DATA` set. `./run.sh tiny` is a pipeline
-check: CIFAR-10, 3 arms, 2 students, 50 KRR steps, 50 student steps.
+check: CIFAR-10, 4 arms, 2 students, 50 KRR steps, 50 student steps.

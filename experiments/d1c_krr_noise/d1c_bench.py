@@ -28,7 +28,7 @@ import d1_bench as B  # noqa: E402
 TINY = B.TINY
 DATASETS = ["cifar10"] if TINY else os.environ.get("D1_DATASETS", "cifar10 cifar100").split()
 IPC = 10
-KARMS = (["fresh2", "fresh1", "fresh8r2"] if TINY else
+KARMS = (["fresh2", "fresh1", "fresh8", "fresh8r2"] if TINY else
          ["fresh2", "fresh1", "fresh8", "fresh8r2", "fresh8r1", "fresh2r2"])
 STUDENTS = ["convnet", "mlp"] if TINY else ["convnet", "vit", "mlp"]
 LABEL_ARMS = ["krr_mse", "krr_T4"] if TINY else ["krr_mse", "krr_T2", "krr_T4", "krr_T8"]
