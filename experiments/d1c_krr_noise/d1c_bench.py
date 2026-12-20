@@ -40,7 +40,7 @@ CKPT, OUT, DEV = B.CKPT, B.OUT, B.DEV
 
 def parse(karm):
     """fresh<k>[r<e>] -> (nets per step, ridge)."""
-    k, _, e = karm[5:].partition("r")
+    k, e = (karm[5:].split("r") + [""])[:2]
     return int(k), (10.0 ** -int(e) if e else 1e-3)
 
 
