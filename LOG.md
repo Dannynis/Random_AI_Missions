@@ -2,6 +2,78 @@
 
 Newest entry first.
 
+## 2026-12-20 (daily orchestrator): D1b on CIFAR-10: R1 PASS, R2 PASS, but a less noisy kernel hurts; D1c (kernel noise against ridge) launched; strong GPUs left empty
+
+Start state: compute reachable. D1b on CIFAR-10 had completed (15 h). D1b on CIFAR-100 was still running at 24 h, with
+210 of 240 final runs done (only three ResNet-18 arms left). Others' jobs were left alone.
+
+### Results and verdicts
+- **D1b, CIFAR-10 (interim): R1 PASS, R2 PASS.** Report `reports/2026-12-20-d1b-krr-redraw`, two figures.
+  - R1: a fresh pair of random nets per step beats one fixed pair by +2.1 (ConvNet), +1.4 (ResNet-18), +1.0 (ViT) and
+    +1.7 pt (MLP), 9 to 10 wins out of 10. Three of four students clear the 1 pt bar; the ViT is at +0.99.
+  - R2: the student mean rises 31.1 → 32.3 → 32.5 → 32.7 along 1 fixed pair → 4 → 32 → fresh. Four distinct pairs
+    already give most of the gain.
+  - R3 (descriptive) goes against the simple reading: 8 fresh nets per step is **worse** than 2 fresh nets on every
+    student (−0.5 to −1.9 pt, 8 to 10 losses out of 10). On ResNet-18 and the MLP it is no better than one fixed pair.
+  - Diagnostics: the fixed pair overfits its kernel (1.2 pt better under its own pair than under new ones). The
+    8-net arm does not overfit and its own KRR predictor is as accurate as the 2-net arm's, but its labels are the
+    largest (row norm 0.90 against 0.74).
+  - Meaning: there are two effects. Labels overfit a single fixed kernel, and a few distinct kernels cure that.
+    Separately, a kernel averaged over more nets gives larger labels that transfer worse, as in Random-Ideas PR #84.
+  - The full verdict needs CIFAR-100. No verdict is claimed for it yet.
+- Housekeeping: deleted the checkpoints of the finished CIFAR-10 run and of today's tiny runs. Lab storage is 1.2 GB.
+
+### Explored and launched
+- Random-Ideas `2026-12-20-cqt-fp-consistent-calib` (PR #85): three attempts to stop the CQT fingerprint's decay with
+  corpus size all fail (strict "found" rule, calibrated local score, cap 32). CPU-scale retrieval with no learned
+  model, so not a GPU candidate.
+- **D1c (`experiments/d1c_krr_noise`), new. Follow-up 2 of 3 on the D1 line, and the only follow-up launched today.**
+  - Question: is the estimation noise of a two-net kernel acting like extra ridge on the KRR solve?
+  - Arms, all redrawing the nets each step: 1, 2 or 8 nets per kernel at ridge 1e-3; 8 nets at ridge 1e-2 and 1e-1;
+    2 nets at ridge 1e-2 (descriptive). CIFAR-10/100, IPC 10, ConvNet / ViT / MLP students, 10 paired runs per cell.
+    ResNet-18 is left out to fit the compute.
+  - Pre-stated, before any D1c run and before D1b's CIFAR-100 result:
+    - N1: student mean ordered fresh1 ≥ fresh2 ≥ fresh8, and fresh1 beats fresh8 by ≥ 1 pt (≥ 8/10 wins) on ≥ 2 of 3
+      students.
+    - N2: the ridge variant of fresh8 picked on the selection set recovers at least half of the fresh2 − fresh8 gap
+      on ≥ 2 of 3 students.
+  - Prior work: the implicit ridge of random-feature models is known for regression itself (arXiv 2002.08404). RFAD
+    (arXiv 2210.12067) treats the finite-width error as a cost. No test was found for labels learned through the kernel.
+  - Two tiny runs passed (2 to 3 min); the second one exercised both criteria. Full runs: one small GPU per dataset.
+- **Strong GPUs: left empty on purpose, second day.**
+  - The backlog still has no `todo` item that needs a model of about 1 B parameters or a long single run (B2, B3, B5
+    are covered by prior work; B6 is manual; E13 and E11 are on a closed line).
+  - One large-model candidate was examined and rejected: open-weight LLMs writing network weights directly
+    ("weight-space programming", a follow-up on the A3 line). The area filled up in November. WeightBench (arXiv
+    2611.18553) scores its one open-weight model at 0.000 on the write track against 0.83 for the best closed model.
+    A replication (arXiv 2611.21449) has a 27B open model averaging under 5 on three MinAtar games against about 450.
+    A local 7B to 32B ladder would repeat a known floor. Recorded in `HYPOTHESES.md` under A3.
+  - D1c is small models only, so it runs on the small tier.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 0.
+  - Small = 3: D1b CIFAR-100 (about 11 h left), D1c CIFAR-10 (about 12 to 15 h), D1c CIFAR-100 (about 20 to 30 h).
+- **Check next:**
+  1. D1b CIFAR-100: read `summary.json`, settle R1 and R2, rerun `make_figures.py` with both summaries, and turn the
+     interim report into the final one (verdict line, CIFAR-100 tables, caveats). Delete the checkpoints.
+  2. D1c: settle N1 and N2 per dataset as each job ends; write `reports/<date>-d1c-krr-noise`.
+  3. The D1 line has one follow-up left after D1c. Do not spend it before both D1b and D1c are complete.
+  4. Strong GPUs: still no qualifying experiment. See "Needs the owner".
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** The backlog has had no large-model hypothesis since C1 and A3 were settled,
+    and the daily Random-Ideas runs are CPU-scale by design. Two strong slots have been empty since 2026-12-18. A
+    topic or two that truly needs an LLM or another large model would unblock them.
+  - **Weak-label T-F line (E1-E13, closed).** The case for continuing: E13 (AST from ImageNet DeiT, built and
+    smoke-tested) is the one missing control for the "anchor helps unless the grid is already label-fine-tuned"
+    claim. It needs two strong GPUs for about 10 h and qualifies by run length.
+  - The TF-SED short-paper decision, and whether to fetch the DESED audio for E11.
+  - **A1 watermark line (closed).** The listening test.
+  - Weight-space programming with open-weight models: not built (see above). Say so if it is wanted anyway.
+- **Known problems:** the first queue check of the session hung for over two minutes (a wide job-history query);
+  narrower queries with time limits worked. Nothing else.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-19 (daily orchestrator): E12 closed (K1 PASS, K2 PASS): the mild anchor helps on the self-supervised AudioMAE; D1b (kernel redraw in KRR label learning) launched; strong GPUs left empty
 
 Start state: the compute side was reachable again. No lab jobs were running. All six E12 jobs had completed. Others'
