@@ -1,0 +1,22 @@
+{
+ "cifar10|convnet|fresh2": "krr_T8",
+ "cifar10|convnet|fixed1": "krr_T8",
+ "cifar10|convnet|pool4": "krr_T4",
+ "cifar10|convnet|pool32": "krr_T8",
+ "cifar10|convnet|fresh8": "krr_T8",
+ "cifar10|resnet18|fresh2": "krr_T8",
+ "cifar10|resnet18|fixed1": "krr_T8",
+ "cifar10|resnet18|pool4": "krr_T8",
+ "cifar10|resnet18|pool32": "krr_T8",
+ "cifar10|resnet18|fresh8": "krr_T2",
+ "cifar10|vit|fresh2": "krr_T2",
+ "cifar10|vit|fixed1": "krr_mse",
+ "cifar10|vit|pool4": "krr_T4",
+ "cifar10|vit|pool32": "krr_T2",
+ "cifar10|vit|fresh8": "krr_T2",
+ "cifar10|mlp|fresh2": "krr_T2",
+ "cifar10|mlp|fixed1": "krr_T4",
+ "cifar10|mlp|pool4": "krr_T4",
+ "cifar10|mlp|pool32": "krr_T2",
+ "cifar10|mlp|fresh8": "krr_T8"
+}

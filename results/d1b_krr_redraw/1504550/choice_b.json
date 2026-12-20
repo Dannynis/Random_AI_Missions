@@ -1,0 +1,8 @@
+{
+ "cifar10|convnet|fresh2": "krr_T4",
+ "cifar10|convnet|fixed1": "krr_T4",
+ "cifar10|convnet|pool4": "krr_T4",
+ "cifar10|mlp|fresh2": "krr_mse",
+ "cifar10|mlp|fixed1": "krr_mse",
+ "cifar10|mlp|pool4": "krr_mse"
+}
