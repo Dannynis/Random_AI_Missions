@@ -1,7 +1,7 @@
-# D1b: redrawing the random kernel helps KRR label learning on CIFAR-10, but a less noisy kernel hurts
+# D1b: redrawing the random kernel helps KRR label learning on CIFAR-10 and CIFAR-100; a less noisy kernel hurts most students
 
 **2026-12-20** · experiment `experiments/d1b_krr_redraw` · origin: D1 (`reports/2026-12-02-d1-dd-labels`) and
-Random-Ideas PR #84 · **interim: CIFAR-10 complete, CIFAR-100 still running**
+Random-Ideas PR #84 · **final (CIFAR-100 added 2026-12-21): R1 PASS, R2 PASS on both datasets**
 
 ## Question
 
@@ -49,7 +49,40 @@ Paired differences, `fresh2` minus the arm (pt, 95 % bootstrap CI, wins out of 1
 
 ![students](fig1_students_vs_kernel_sampling.png)
 
-## Diagnostics
+## Verdict on CIFAR-100: R1 PASS, R2 PASS; R3 depends on the student
+
+Test accuracy (%), mean of 10 runs:
+
+| Student | hard labels | 1 fixed pair | 4 fixed pairs | 32 fixed pairs | fresh pair per step (D1) | fresh 8 nets per step |
+|---|---|---|---|---|---|---|
+| ConvNet-128 | 18.3 | 30.3 | 32.6 | 33.0 | 32.7 | **34.5** |
+| ResNet-18 | 12.6 | 18.8 | 21.8 | **22.3** | 22.3 | 21.8 |
+| ViT | 10.0 | 11.4 | 17.8 | 19.8 | **20.0** | 15.2 |
+| MLP | 10.7 | 15.2 | 17.6 | 19.2 | **19.5** | 16.2 |
+| mean of 4 | | 18.9 | 22.4 | 23.6 | 23.6 | 21.9 |
+
+Paired differences, `fresh2` minus the arm (pt, 95 % bootstrap CI, wins out of 10):
+
+| Student | − 1 fixed pair | − 4 fixed pairs | − 32 fixed pairs | − fresh 8 nets |
+|---|---|---|---|---|
+| ConvNet-128 | +2.39 [+2.16, +2.62], 10/10 | +0.12 [−0.03, +0.28], 6/10 | −0.26 [−0.43, −0.08], 2/10 | −1.76 [−1.97, −1.55], 0/10 |
+| ResNet-18 | +3.53 [+3.32, +3.75], 10/10 | +0.48 [+0.32, +0.65], 10/10 | −0.05 [−0.15, +0.05], 2/10 | +0.53 [+0.39, +0.68], 10/10 |
+| ViT | +8.62 [+8.39, +8.88], 10/10 | +2.20 [+1.94, +2.44], 10/10 | +0.16 [−0.09, +0.41], 6/10 | +4.83 [+4.51, +5.12], 10/10 |
+| MLP | +4.26 [+4.07, +4.47], 10/10 | +1.92 [+1.64, +2.20], 10/10 | +0.24 [+0.01, +0.47], 7/10 | +3.32 [+2.99, +3.62], 10/10 |
+
+- **R1 PASS** (4 of 4 students, all 10/10). The effect is larger than on CIFAR-10: +2.4 to +8.6 pt.
+- **R2 PASS:** the student mean rises 18.9 → 22.4 → 23.6 → 23.6. Here 4 pairs are not enough for the ViT and the MLP
+  (2 pt short); 32 pairs match a fresh pair per step.
+- **R3:** `fresh8` loses to `fresh2` on ResNet-18, the ViT and the MLP (by 0.5, 4.8 and 3.3 pt, all 10/10) but
+  **wins on the ConvNet-128 student by 1.8 pt (10/10)**. That student has the architecture of the kernel's nets.
+  So a less noisy kernel gives labels that fit the kernel's own architecture better and other architectures worse.
+- Diagnostics on CIFAR-100 (KRR validation accuracy under own / new kernels; mean label row norm): 1 fixed pair
+  0.283 / 0.211, norm 5.1; 4 pairs 0.339 / 0.300, norm 3.5; 32 pairs 0.331 / 0.325, norm 3.1; fresh pair 0.329, norm
+  3.1; fresh 8 nets 0.295, norm 4.6. The single fixed pair overfits its kernel by 7 pt. Unlike on CIFAR-10, the
+  `fresh8` labels also give a *less* accurate KRR predictor than `fresh2` (0.295 against 0.329) after the same 1500
+  steps.
+
+## Diagnostics (CIFAR-10)
 
 | Arm | KRR val. acc., own kernels | KRR val. acc., new kernels | most negative off-class label | mean label row norm |
 |---|---|---|---|---|
@@ -71,18 +104,17 @@ Paired differences, `fresh2` minus the arm (pt, 95 % bootstrap CI, wins out of 1
 
 ## Reading
 
-Two separate effects are visible on CIFAR-10:
+Two separate effects are visible on both datasets:
 
 1. Labels learned against one fixed kernel overfit it. A handful of distinct kernels removes this.
 2. Independently, a kernel averaged over more random nets per step gives larger labels that transfer worse. The
    candidate explanation is that the estimation noise of a two-net kernel acts like extra ridge on the KRR solve.
-   This is not tested here. D1c (`experiments/d1c_krr_noise`) tests it with 1, 2 and 8 nets per step and with a
-   10× and 100× larger ridge on the 8-net kernel.
+   D1c (`reports/2026-12-21-d1c-krr-noise`) tested this and **refuted it**: a 10× or 100× larger ridge makes the
+   8-net labels worse, not better. On CIFAR-100 the less noisy kernel helps the student that shares the kernel's
+   architecture and hurts the others, so the noise level trades fit to the kernel's architecture against transfer.
 
 ## Caveats
 
-- CIFAR-10 only so far. The supporting reading in the README needs R1 on CIFAR-100 as well; the verdict line and the
-  tables will be extended when that run ends.
 - IPC 10 only, one kernel family (ConvNet-128), one ridge (1e-3).
 - `fresh8` also has four times the feature dimension per kernel; D1c separates noise from ridge, not from dimension.
 - All arms are far below the D1 early-stopped-teacher baseline on CNN students; this run is about the mechanism of
@@ -90,5 +122,5 @@ Two separate effects are visible on CIFAR-10:
 
 ## Reproduce
 
-`D1_DATASETS=cifar10 experiments/d1b_krr_redraw/run.sh` (one 11 GB GPU, about 15 h). Figures:
+`D1_DATASETS=cifar10 experiments/d1b_krr_redraw/run.sh` (one 11 GB GPU, about 15 h; CIFAR-100 about 35 h). Figures:
 `python make_figures.py <summary.json> [<summary.json>]`.

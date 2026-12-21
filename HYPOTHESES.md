@@ -205,7 +205,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   At IPC 50, KRR labels fall 7-16 pt behind on CIFAR-100 CNN/ViT students, below hard labels on the CNNs. KRR labels
   help only weak-prior students (the MLP) at low IPC. Closed.
 
-### D1b. Does redrawing the random kernel regularise KRR label learning?  (`running` since 2026-12-19, `experiments/d1b_krr_redraw`)
+### D1b. Does redrawing the random kernel regularise KRR label learning?  (`done` 2026-12-21: R1 PASS, R2 PASS on both datasets; report `reports/2026-12-20-d1b-krr-redraw`)
 - **Origin:** D1 and Random-Ideas PR #84 (an exact, noise-free MLP-NNGP kernel gave worse labels than its
   random-feature version on MNIST, although its own KRR predictor was more accurate).
 - **Strong test:** CIFAR-10/100, IPC 10, D1's images, students and training. Only the kernel sampling changes:
@@ -216,9 +216,12 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Interim (2026-12-20, CIFAR-10; report `reports/2026-12-20-d1b-krr-redraw`):** R1 PASS (fresh2 − fixed1 +1.0 to
   +2.1 pt, 9-10/10 wins; 3 of 4 students clear the 1 pt bar, the ViT is at +0.99). R2 PASS (student mean 31.1 → 32.3 →
   32.5 → 32.7). R3: `fresh8` is *worse* than `fresh2` on every student (−0.5 to −1.9 pt) and no better than `fixed1`
-  on ResNet-18 and the MLP, so kernel diversity alone is not the cause. CIFAR-100 is still running.
+  on ResNet-18 and the MLP, so kernel diversity alone is not the cause.
+- **Final (2026-12-21, CIFAR-100):** R1 PASS on 4 of 4 students (+2.4 to +8.6 pt, all 10/10). R2 PASS (student mean
+  18.9 → 22.4 → 23.6 → 23.6). `fresh8` loses on ResNet-18, ViT and MLP (−0.5 to −4.8 pt) but *wins* on the ConvNet-128
+  student (+1.8 pt, 10/10), the kernel's own architecture.
 
-### D1c. Is the per-step noise of the random-feature kernel acting as a ridge?  (`running` since 2026-12-20, `experiments/d1c_krr_noise`)
+### D1c. Is the per-step noise of the random-feature kernel acting as a ridge?  (`done` 2026-12-21: N1 PASS on CIFAR-10, FAIL on CIFAR-100; N2 FAIL on both; report `reports/2026-12-21-d1c-krr-noise`)
 - **Origin:** D1b's R3 on CIFAR-10 and Random-Ideas PR #84: a less noisy kernel gives an equally accurate KRR
   predictor but larger labels that transfer worse.
 - **Strong test:** CIFAR-10/100, IPC 10, D1's images; ConvNet, ViT and MLP students. Every arm redraws the nets each
@@ -229,6 +232,12 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior work:** implicit ridge of random-feature models in regression (arXiv 2002.08404); not tested for labels
   learned through the kernel.
 - **Line:** D1 line, follow-up 2 of 3.
+- **Result (2026-12-21):** the reading is refuted. A 10× or 100× larger ridge makes the 8-net labels worse on every
+  student (0 of 3 recover any of the gap, both datasets): the ridge sits inside the function the labels are learned
+  through, and the labels grow to undo it. The noise dose holds on CIFAR-10 (1 net ≥ 2 nets > 8 nets). On CIFAR-100
+  the ConvNet-128 student prefers more nets (30.3 → 32.7 → 34.5) while the ViT and MLP prefer few, so the noise level
+  trades fit to the kernel's architecture against transfer. Untested: a direct penalty on label size (the one
+  follow-up left on this line).
 
 ### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
