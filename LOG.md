@@ -2,6 +2,85 @@
 
 Newest entry first.
 
+## 2026-12-21 (daily orchestrator): D1b final (R1 PASS, R2 PASS on both datasets); D1c settled (N2 FAIL: kernel noise is not a ridge); D1d (label size) launched; strong GPUs left empty
+
+Start state: compute reachable. No lab jobs were running. D1b on CIFAR-100 (35 h) and both D1c runs (3.6 h and
+10.4 h) had completed. Others' jobs were left alone.
+
+### Results and verdicts
+- **D1b final: R1 PASS, R2 PASS on CIFAR-10 and CIFAR-100.** Report `reports/2026-12-20-d1b-krr-redraw` (extended).
+  - CIFAR-100, R1: a fresh pair of random nets per step beats one fixed pair by +2.4 (ConvNet), +3.5 (ResNet-18),
+    +8.6 (ViT) and +4.3 pt (MLP), all 10/10. Four of four students pass.
+  - CIFAR-100, R2: the student mean rises 18.9 → 22.4 → 23.6 → 23.6 along 1 fixed pair → 4 → 32 → fresh. Four pairs
+    are not enough for the ViT and MLP here; 32 pairs match a fresh pair per step.
+  - R3 (descriptive): 8 fresh nets per step lose to 2 on ResNet-18, ViT and MLP (−0.5, −4.8, −3.3 pt, 10/10) but
+    **win on the ConvNet-128 student (+1.8 pt, 10/10)**, the architecture of the kernel's own nets.
+  - The single fixed pair overfits its kernel by 7 pt of KRR validation accuracy on CIFAR-100 (1.2 pt on CIFAR-10).
+- **D1c: N1 PASS on CIFAR-10, FAIL on CIFAR-100; N2 FAIL on both. The "noise acts as a ridge" reading is refuted.**
+  Report `reports/2026-12-21-d1c-krr-noise`, one figure.
+  - N2: a 10× larger ridge leaves the 8-net labels unchanged or worse (0.0 to −1.3 pt), and 100× costs another 1 to
+    3 pt. Zero of three students recover any of the gap, on both datasets.
+  - N1, CIFAR-10: student mean 33.7 → 33.2 → 32.1 for 1 → 2 → 8 nets. One net beats 8 by 1.5 pt (ConvNet) and 3.0 pt
+    (MLP), 10/10.
+  - N1, CIFAR-100: the order breaks. Two nets (24.1) beat one (23.2), and the ConvNet-128 student prefers more nets
+    at every step (30.3 → 32.7 → 34.5). The ViT and MLP still prefer few nets (1 net beats 8 by 3.3 and 4.7 pt).
+  - Diagnostics: label size grows with the nets per kernel and again with the ridge (the labels grow to undo the
+    shrinkage of the solve). Label size tracks the loss on the ViT and MLP in every arm.
+  - Meaning: the noise level trades fit to the kernel's own architecture against transfer to other architectures.
+    An explicit ridge is not a substitute for the noise.
+- Housekeeping: deleted the checkpoints of the three finished runs and of today's tiny run. Lab storage is 1.2 GB.
+
+### Explored and launched
+- Random-Ideas `2026-12-21-moe-embed-atoms` (PR #86): a load cap, SimCLR atoms and conflict colouring all fail to
+  beat the earlier pixel-atom router on the 6-domain image mix. CPU-scale, and its large-scale version is B3, which is
+  dropped for prior work (DEMix, c-BTM). Not a GPU candidate.
+- **D1d (`experiments/d1d_krr_size`), new. Follow-up 3 of 3 on the D1 line, and the only follow-up launched today.**
+  - Question: does the kernel noise help because it keeps the labels small?
+  - Arms, all redrawing the nets each step at ridge 1e-3: 2 nets; 8 nets; 8 nets rescaled after learning to the
+    2-net label size; 8 nets with the mean label size capped at the 2-net size during learning; 8 nets with every
+    label row clipped to that size during learning. CIFAR-10/100, IPC 10, ConvNet / ViT / MLP students, 10 paired runs
+    per cell.
+  - Pre-stated, before any D1d run:
+    - S1: the size-controlled arm picked on the selection set recovers at least half of the fresh2 − fresh8 gap on
+      ≥ 2 of 3 students, per dataset.
+    - S2 (descriptive): the same for the plain rescale after learning.
+  - Prior work: Label Solve (arXiv 2011.00050) and "supervision complexity" (arXiv 2301.12245) are the closest. No
+    test of a label-size constraint during KRR label learning was found.
+  - The tiny run passed in 2.5 minutes and computed both criteria. Full runs: one small GPU per dataset.
+- **Strong GPUs: left empty on purpose, fourth day.**
+  - The backlog still has no `todo` item that needs a model of about 1 B parameters or a long single run.
+  - Candidate examined today and rejected: a C1 follow-up that sends a keyword skeleton and lets a 7B model rebuild
+    the sentence (the decode-time repair idea of Random-Ideas PR #82). C1 already showed the lossy floor is set by
+    the short test sentences (39 bits against 44 lossless), and lossy LLM text compression is covered by the papers
+    listed in the C1 report. It would be a small increment in a covered area. It was rejected on that reasoning; no
+    new literature search was run for it today.
+  - D1d is small models only, so it runs on the small tier.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 0.
+  - Small = 2: D1d CIFAR-10 (about 4 h) and CIFAR-100 (about 10 h). One small slot is free.
+- **Check next:**
+  1. D1d: read each `summary.json`, settle S1 per dataset, report S2 and the CIFAR-100 ConvNet cell, write
+     `reports/<date>-d1d-krr-size`, delete the checkpoints.
+  2. **The D1 line is closed after D1d** (4 experiments). Build nothing more on it without the owner.
+  3. Open lines with follow-ups left: B4, B8, C1 and A3 have three each; B1 has one.
+  4. Strong GPUs: still no qualifying experiment. See "Needs the owner".
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** Empty since 2026-12-18. The backlog has no large-model hypothesis left and
+    the daily Random-Ideas runs are CPU-scale by design. A topic or two that truly needs an LLM or another large
+    model would unblock them.
+  - **D1 line (closed once D1d ends).** The case for continuing: D1b to D1d give a consistent mechanism story
+    (redraw the kernel; the noise level trades own-architecture fit against transfer) at IPC 10 only. One more run
+    at IPC 50 and a second kernel family would be needed before writing it up.
+  - **Weak-label T-F line (E1-E13, closed).** The case for continuing: E13 (AST from ImageNet DeiT, built and
+    smoke-tested) is the one missing control for the "anchor helps unless the grid is already label-fine-tuned"
+    claim. It needs two strong GPUs for about 10 h and qualifies by run length.
+  - The TF-SED short-paper decision, and whether to fetch the DESED audio for E11.
+  - **A1 watermark line (closed).** The listening test.
+- **Known problems:** none today. Queue checks with narrow, time-limited queries worked.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-20 (daily orchestrator): D1b on CIFAR-10: R1 PASS, R2 PASS, but a less noisy kernel hurts; D1c (kernel noise against ridge) launched; strong GPUs left empty
 
 Start state: compute reachable. D1b on CIFAR-10 had completed (15 h). D1b on CIFAR-100 was still running at 24 h, with

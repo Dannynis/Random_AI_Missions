@@ -239,6 +239,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   trades fit to the kernel's architecture against transfer. Untested: a direct penalty on label size (the one
   follow-up left on this line).
 
+### D1d. Is label size what makes labels from a cleaner kernel transfer worse?  (`running` since 2026-12-21, `experiments/d1d_krr_size`)
+- **Origin:** D1c's diagnostics: label size (mean row norm) grows with the nets per kernel and with the ridge, and
+  tracks the loss on ViT and MLP students in every arm.
+- **Strong test:** CIFAR-10/100, IPC 10, D1's images; ConvNet, ViT and MLP students. 8 nets per step with the labels
+  held at the size of the 2-net labels while they are learned (global rescale, or per-row clip), against a plain
+  rescale after learning, plain 8 nets and 2 nets.
+- **Pre-stated (README):** S1: the size-controlled arm picked on the selection set recovers at least half of the
+  fresh2 − fresh8 gap on ≥ 2 of 3 students, per dataset. S2 (descriptive): the same for the plain rescale.
+- **Prior work:** Label Solve (arXiv 2011.00050), supervision complexity (arXiv 2301.12245); no test of a label-size
+  constraint during KRR label learning was found.
+- **Line:** D1 line, follow-up 3 of 3. The line is closed after this one.
+
 ### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
   from 0.257 to 0.517, and the ungated head was no better than a class-blind energy control. GWRP 0.9 was a hidden
