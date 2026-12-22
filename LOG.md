@@ -2,6 +2,91 @@
 
 Newest entry first.
 
+## 2026-12-22 (daily orchestrator): D1d settled (S1 PASS on CIFAR-10, FAIL on CIFAR-100; S2 FAIL): label size is a partial mediator, D1 line closed; C1b (corpus as context for an LLM coder, 0.5B to 14B) launched on one strong GPU
+
+Start state: compute reachable. No lab jobs were running. Both D1d runs had completed (3.1 h and 8.5 h). Others'
+jobs were left alone.
+
+### Results and verdicts
+- **D1d: S1 PASS on CIFAR-10, FAIL on CIFAR-100; S2 FAIL on both. The "noise helps by keeping the labels small"
+  reading is not supported as stated.** Report `reports/2026-12-22-d1d-krr-size`, one figure.
+  - S1, CIFAR-10 (2 of 3 pass): holding the 8-net labels at the 2-net size during learning gives back 53 % of the
+    2-net − 8-net gap on the ConvNet (+0.61 pt, 10/10) and 70 % on the MLP (+1.31 pt, 9/10). The ViT gap is 0.5 pt
+    and nothing is recovered.
+  - S1, CIFAR-100 (0 of 3 pass): size control helps the ViT by +1.7 pt (10/10) and the MLP by +0.8 pt (9/10), but
+    that is 35 % and 25 % of gaps of 4.8 and 3.3 pt.
+  - S2: a rescale after learning recovers a fifth of the gap at best (0 of 3 on both datasets). The constraint has
+    to act while the labels are learned.
+  - CIFAR-100 ConvNet-128, where 8 nets beat 2: every size control removes most of the advantage (34.5 → 32.5 to
+    33.1, against 32.7 for 2 nets).
+  - Diagnostic: on CIFAR-100 the 8-net KRR predictor is less accurate than the 2-net one (0.295 against 0.329), and
+    the size cap closes half of that (0.312). Part of the 8-net loss is in the label learning itself.
+  - Meaning: label size is a real but partial mediator, and it carries the own-architecture against transfer trade
+    in both directions.
+- **The D1 line is closed** (D1, D1b, D1c, D1d). Nothing more is built on it without the owner.
+- Housekeeping: deleted the checkpoints of both D1d runs and of today's tiny runs.
+
+### Explored and launched
+- Random-Ideas `2026-12-22-trig-prewhiten-track` (PR #87): AR prewhitening and a Kalman tracker for the per-partial
+  octave effect in pink noise. CPU signal processing with no learned model, so not a GPU candidate.
+- **C1b (`experiments/c1b_llm_context_codec`), new. Follow-up 1 of 3 on the C1 line, and the only follow-up launched
+  today.**
+  - Question: C1 coded sentences under an LLM with a one-line prompt and threw the gist codec's 50k-sentence corpus
+    away. Do the two codebooks add up?
+  - Arms, lossless bits per sentence on C1's 1012 test sentences, Qwen2.5 0.5B / 1.5B / 7B / 14B:
+    - C1's prompt;
+    - 8, 32 or 128 random corpus sentences in the context (free, 3 draws);
+    - a sent index of a similar corpus sentence from a codebook of 256, 4096 or all 50k sentences (charged 8, 12 or
+      15.6 bits; the encoder tries the 4 nearest);
+    - decoder-side retrieval of corpus sentences that start with the first 2 or 3 decoded tokens (free).
+  - Pre-stated, before any C1b run:
+    - X1: 0.5B with 128 in-context sentences costs no more than 7B with the bare prompt.
+    - X2: on 7B a charged index is cheaper than the same context without it, for at least one codebook size.
+    - X3: on 7B decoder-side retrieval gains at least 1 bit.
+    - X4 (descriptive): the rate along the ladder to 14B, under context and under the prompt.
+    - Expected: X1 PASS, X2 FAIL, X3 uncertain. X2 failing would say that the gist codec's central move, spending
+      bits on a corpus index, has no value once an LLM does the coding.
+  - Prior work (searched today): LLMZip (arXiv 2306.04050), "Language Modeling Is Compression" (arXiv 2309.10668),
+    domain LoRA coders (arXiv 2604.02343), Nacrith (arXiv 2602.19626), kNN-LM. No test was found of a charged
+    retrieval index against free in-context corpus samples for single short sentences.
+  - The tiny run (0.5B coder, 24 sentences) passed in about 2 minutes on a small GPU and computed every arm and
+    criterion. A first tiny run failed on a missing package; the retriever now uses plain `transformers`.
+- **Strong GPUs: one slot used, one left empty.**
+  - C1b qualifies under rule (a): the 7B and 14B language models need 15 and 30 GB of GPU memory for the weights
+    alone, so they cannot run on an 11 GB GPU. The run is short (an estimated 3 to 5 h), and this is said plainly: it
+    qualifies by model size, not by length.
+  - The second strong slot stays empty. No other qualifying experiment is ready.
+- **Small tier: empty.** No small-model experiment was ready on an open line, and none was built today; the session
+  went to the D1d verdict and to building C1b.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`):
+  - Strong = 1: C1b full run, queued at the end of this session (not yet started). It saves every arm of every
+    model as it finishes; resubmitting the same command resumes it.
+  - Small = 0.
+- **Check next:**
+  1. C1b: read `summary.json`, settle X1 to X3 on the 1012-sentence set, report X4 and the core-92 numbers, write
+     `reports/<date>-c1b-llm-context-codec` with a figure. Check that the decoder-side retrieval hit rate
+     (`pref_hit`) is high enough for X3 to be a fair test. Then delete the checkpoints and the 7B and 14B weights.
+  2. If the 14B coder runs out of memory, resubmit with a smaller token budget (see `QUEUE.md`).
+  3. The C1 line has two follow-ups left after C1b. Decide the next one only after reading the C1b result.
+  4. Open lines with follow-ups left: B4, B8 and A3 have three each; B1 has one. The small tier has nothing queued.
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** C1b is the first qualifying run since 2026-12-17, and it is short. The
+    backlog has no other large-model hypothesis, and the daily Random-Ideas runs are CPU-scale by design. A topic or
+    two that truly needs an LLM or another large model would keep the strong slots in real use.
+  - **D1 line (closed today).** The case for continuing: D1b to D1d give a consistent mechanism (redraw the kernel;
+    the number of nets trades own-architecture fit against transfer; label size carries part of it) at IPC 10 with
+    one kernel family. One run at IPC 50 with a second kernel family and a longer 8-net schedule would be needed
+    before writing it up.
+  - **Weak-label T-F line (E1-E13, closed).** The case for continuing: E13 (AST from ImageNet DeiT, built and
+    smoke-tested) is the one missing control for the "anchor helps unless the grid is already label-fine-tuned"
+    claim. It needs two strong GPUs for about 10 h and qualifies by run length.
+  - The TF-SED short-paper decision, and whether to fetch the DESED audio for E11.
+  - **A1 watermark line (closed).** The listening test.
+- **Known problems:** the tiny check of C1b needed a second submission (missing package). Queue checks worked.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-21 (daily orchestrator): D1b final (R1 PASS, R2 PASS on both datasets); D1c settled (N2 FAIL: kernel noise is not a ridge); D1d (label size) launched; strong GPUs left empty
 
 Start state: compute reachable. No lab jobs were running. D1b on CIFAR-100 (35 h) and both D1c runs (3.6 h and

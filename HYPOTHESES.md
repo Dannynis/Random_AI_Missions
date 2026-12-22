@@ -192,6 +192,20 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   paraphrase costs 39.0 bits (NLI 0.878, usable 0.859), only 5 bits under lossless, far from 34.5. L3 FAIL — flat at
   47.5 bits from 0.5B to 3B, 44.4 at 7B (~0.8 bits per doubling); no 14B/32B follow-up. The gist-codec line is dominated.
 
+### C1b. Once an LLM is the shared codebook, does a shared corpus still buy bits?  (`running` since 2026-12-22, `experiments/c1b_llm_context_codec`)
+- **Origin:** C1. The LLM got a one-line prompt and the gist codec's 50k-sentence corpus was thrown away; the rate
+  was almost flat in model size.
+- **Strong test:** lossless rate of C1's 1012 test sentences under Qwen2.5 0.5B / 1.5B / 7B / 14B with the corpus
+  used three ways: random corpus sentences in the context (free), a sent index of a similar corpus sentence (charged
+  log2 of the codebook size), and decoder-side retrieval from the tokens decoded so far (free).
+- **Pre-stated (README):** X1: 0.5B with 128 in-context sentences ≤ 7B with the bare prompt. X2: a charged index
+  beats the same context without it on 7B. X3: decoder-side retrieval gains ≥ 1 bit on 7B. X4 (descriptive): the
+  ladder to 14B under context.
+- **Prior work:** LLMZip (arXiv 2306.04050), Delétang et al. (arXiv 2309.10668), domain LoRA coders (arXiv
+  2604.02343), Nacrith (arXiv 2602.19626), kNN-LM (arXiv 1911.00172). No test of a charged retrieval index against
+  free in-context corpus samples for short sentences was found.
+- **Line:** C1 line, follow-up 1 of 3.
+
 ### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
 - **Origin:** Random-Ideas PRs #38, #50, #66. On MNIST, KRR-learned labels on 10 random real images per class beat
   full-teacher KD on an unseen MLP by +1.65 pt (IPC 10) and +8.4 pt (IPC 1). The loss and the teacher's architecture
