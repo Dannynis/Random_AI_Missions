@@ -57,8 +57,7 @@ def cmd_data():
     path = CKPT / "aux.json"
     if path.exists():
         return
-    from sentence_transformers import SentenceTransformer
-    from transformers import AutoTokenizer
+    from transformers import AutoModel, AutoTokenizer
 
     corpus = load_corpus()
     tests = [t["text"] for t in c1.tests()]
@@ -66,9 +65,19 @@ def cmd_data():
     assert not any(t.lower() in low for t in tests), "test sentence inside the corpus"
     draws = {f"{k}_{d}": random.Random(1000 * k + d).sample(range(len(corpus)), k) for k in SHOTS for d in range(DRAWS)}
     # charged retrieval: top-M by cosine inside each codebook
-    st = SentenceTransformer(EMBED, device=c1.DEV)
-    ec = st.encode(corpus, batch_size=512, convert_to_tensor=True, normalize_embeddings=True)
-    et = st.encode(tests, batch_size=512, convert_to_tensor=True, normalize_embeddings=True)
+    etok, enc = AutoTokenizer.from_pretrained(EMBED), AutoModel.from_pretrained(EMBED).to(c1.DEV).eval()
+
+    @torch.no_grad()
+    def embed(texts, bs=512):  # mean pooling + L2 norm, as the sentence-transformers pipeline of this model
+        out = []
+        for i in range(0, len(texts), bs):
+            b = etok(texts[i:i + bs], padding=True, truncation=True, max_length=128, return_tensors="pt").to(c1.DEV)
+            m = b["attention_mask"][..., None].float()
+            out.append(torch.nn.functional.normalize((enc(**b).last_hidden_state * m).sum(1) / m.sum(1), dim=-1))
+        return torch.cat(out)
+
+    ec, et = embed(corpus), embed(tests)
+    del enc
     nn = {}
     for b in NN_BITS:
         size = len(corpus) if b == 0 else min(2 ** b, len(corpus))
