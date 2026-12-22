@@ -239,7 +239,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   trades fit to the kernel's architecture against transfer. Untested: a direct penalty on label size (the one
   follow-up left on this line).
 
-### D1d. Is label size what makes labels from a cleaner kernel transfer worse?  (`running` since 2026-12-21, `experiments/d1d_krr_size`)
+### D1d. Is label size what makes labels from a cleaner kernel transfer worse?  (`done` 2026-12-22: S1 PASS on CIFAR-10, FAIL on CIFAR-100; S2 FAIL on both; report `reports/2026-12-22-d1d-krr-size`)
 - **Origin:** D1c's diagnostics: label size (mean row norm) grows with the nets per kernel and with the ridge, and
   tracks the loss on ViT and MLP students in every arm.
 - **Strong test:** CIFAR-10/100, IPC 10, D1's images; ConvNet, ViT and MLP students. 8 nets per step with the labels
@@ -249,7 +249,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   fresh2 − fresh8 gap on ≥ 2 of 3 students, per dataset. S2 (descriptive): the same for the plain rescale.
 - **Prior work:** Label Solve (arXiv 2011.00050), supervision complexity (arXiv 2301.12245); no test of a label-size
   constraint during KRR label learning was found.
-- **Line:** D1 line, follow-up 3 of 3. The line is closed after this one.
+- **Result (2026-12-22):** label size is a partial mediator. Holding the 8-net labels at the 2-net size during
+  learning gives back 53 % (ConvNet) and 70 % (MLP) of the gap on CIFAR-10, but only 35 % (ViT) and 25 % (MLP) on
+  CIFAR-100. A rescale after learning recovers nothing useful (0 of 3 on both). On the CIFAR-100 ConvNet-128
+  student, where 8 nets win, size control removes most of the advantage (34.5 → 33.0).
+- **Line:** D1 line, follow-up 3 of 3. **The line is closed** (4 experiments); nothing more without the owner.
 
 ### E1. Weak-label T-F sound-event segmentation on real recordings  (`done`: `reports/2026-12-05-e1-tfsed-real` — R1 FAIL, R2 FAIL, R3 not robust)
 - **Origin:** TF-SED daily runs, PRs #18, #31, #47 (synthetic scenes only). An absolute-dB gate lifted GWRP(0.99) IoU
