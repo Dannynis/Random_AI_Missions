@@ -2,6 +2,58 @@
 
 Newest entry first.
 
+## 2026-12-23 (daily orchestrator): no verdicts; C1b lost to a hardware fault and resubmitted; F1 (LLM analogue of the anchor result) proposed to the owner; one strong slot used, one empty
+
+Start state: compute reachable. No lab job was running. Others' jobs were left alone.
+
+### Results and verdicts
+- **None today.** The C1b run queued yesterday started overnight and died after 4 minutes on an uncorrectable GPU
+  memory error, a hardware fault on the machine it landed on and not a bug in C1b. Only the test-sentence file had
+  been written, so no arm had results.
+- Resubmitted with the faulty machines excluded. It has been waiting for a GPU behind other users' work for the whole
+  session. A second copy on another 48 GB GPU type was tried so it could start sooner, then cancelled: it was also
+  waiting, and two copies left running overnight could both start and waste a strong GPU.
+
+### Explored and launched
+- Random-Ideas `2026-12-23-nnb-multiseed-labels` (PR #88): averaged, significance-gated rollout labels for the
+  network-growth controller limit the damage but never beat the warm start. CPU-scale with a tiny MLP, and its
+  large-scale version is B5, which is deprioritised for prior work. Not a GPU candidate.
+- **F1 (new candidate, not built, needs the owner).** Does fine-tuning a 1.5B or 7B LLM on document labels erase its
+  token-level evidence localisation (scored against human evidence spans), and does a mild L2-SP anchor keep it? It
+  is the text counterpart of the E3 / E9 / E12 result and would qualify for the strong GPUs by model size.
+  - Prior work searched today: arXiv 2601.11625 tracks explanation drift during fine-tuning; ER-Test
+    (arXiv 2205.12542) and arXiv 2407.16693 test explanation-regularised training. No test of a plain parameter
+    anchor as a way to keep attributions was found.
+  - Not built, because it carries a result from the closed weak-label line into a new modality. Whether that counts
+    as a new line is the owner's call. Added to `HYPOTHESES.md`.
+- No follow-up was launched on any line. C1's next step waits on the C1b result. B4, B8 and A3 have follow-ups left,
+  but their reports name no open question worth a run: B8 found no headroom over a single class mean, and A3's
+  remaining direction is covered by published negative results for open-weight models.
+- **Strong GPUs:** one slot holds C1b, which is still waiting to start. It qualifies under rule (a): the 7B and 14B
+  coders need about 15 and 30 GB for their weights alone. The second slot is empty on purpose, because no other
+  qualifying experiment is ready.
+- **Small tier: empty**, for the third day.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 1 (C1b, waiting for a GPU); small = 0.
+- **Check next:**
+  1. C1b: if it has finished, settle X1 to X3, describe X4, write `reports/<date>-c1b-llm-context-codec` with a
+     figure, then delete the checkpoints and the 7B and 14B weights. If it failed again on a hardware error, resubmit
+     with that machine excluded as well. If the 14B coder runs out of memory, use the smaller token budget noted in
+     `QUEUE.md`.
+  2. Decide the next C1 follow-up (two left) from the C1b result.
+  3. If the owner approves F1, build it and tiny-test it at 0.5B on a small GPU first.
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** F1 is today's proposal. Apart from it, the backlog has no item that needs a
+    model of about 1 B parameters, and the daily Random-Ideas runs are CPU-scale by design.
+  - **F1:** is it a new line, or part of the closed weak-label line?
+  - Closed lines, with the case for continuing given in the 2026-12-22 entry: D1 (one run at IPC 50 with a second
+    kernel family), weak-label T-F E1 to E13 (E13 is the one missing control; two strong GPUs for about 10 h), the
+    TF-SED short paper and the DESED audio for E11, and the A1 listening test.
+- **Known problems:** a third machine in the 48 GB pool now throws GPU memory errors. Long waits for strong GPUs
+  behind other users' jobs.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-22 (daily orchestrator): D1d settled (S1 PASS on CIFAR-10, FAIL on CIFAR-100; S2 FAIL): label size is a partial mediator, D1 line closed; C1b (corpus as context for an LLM coder, 0.5B to 14B) launched on one strong GPU
 
 Start state: compute reachable. No lab jobs were running. Both D1d runs had completed (3.1 h and 8.5 h). Others'
