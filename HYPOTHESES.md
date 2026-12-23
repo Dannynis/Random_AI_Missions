@@ -448,3 +448,17 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Criteria (draft):** T0 frozen − ft ≥ +0.03 PSDS1; T1 L2-SP α = 0.1 − frozen ≥ +0.02 PSDS1, > 0 on ≥ 4/5 seeds.
 - **Next:** build the clip-length and time-only scoring changes in the bench, fetch the data on the workstation, and
   validate at tiny scale.
+
+### F1 (candidate, needs the owner). Does label fine-tuning erase token-level evidence localisation in a 1-8B LLM, and does a mild L2-SP anchor keep it?  (`todo`, not built)
+- **Origin:** the weak-label sound-event line (E3, E9, E12): fine-tuning on clip tags destroyed time-frequency
+  localisation, and a mild L2-SP anchor gave part of it back on two of three backbones. F1 asks the same question in
+  text, where models of about 1 B parameters and more are the norm.
+- **Sketch:** Qwen2.5 1.5B / 7B fine-tuned for document-level labels on a dataset with human evidence spans
+  (for example ERASER-style rationales), full fine-tuning against LoRA against full fine-tuning with a mild L2-SP
+  anchor at matched accuracy; localisation read with a fixed attribution method against the spans, 3 seeds.
+  Qualifies for the strong GPUs by model size (7B full fine-tuning does not fit in 11 GB).
+- **Prior work (searched 2026-12-23):** explanation drift during fine-tuning is tracked in arXiv 2601.11625, and
+  explanation-regularised training is evaluated in ER-Test (arXiv 2205.12542) and arXiv 2407.16693. No test of a
+  plain parameter anchor (L2-SP) as a way to keep attributions was found.
+- **Why not built:** it carries a result from a closed line into a new modality, so whether it counts as a new line
+  is the owner's call.
