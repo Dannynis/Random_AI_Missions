@@ -192,7 +192,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   paraphrase costs 39.0 bits (NLI 0.878, usable 0.859), only 5 bits under lossless, far from 34.5. L3 FAIL — flat at
   47.5 bits from 0.5B to 3B, 44.4 at 7B (~0.8 bits per doubling); no 14B/32B follow-up. The gist-codec line is dominated.
 
-### C1b. Once an LLM is the shared codebook, does a shared corpus still buy bits?  (`running` since 2026-12-22, `experiments/c1b_llm_context_codec`)
+### C1b. Once an LLM is the shared codebook, does a shared corpus still buy bits?  (`done`: `reports/2026-12-24-c1b-llm-context-codec` — X1 PASS, X2 FAIL, X3 FAIL)
 - **Origin:** C1. The LLM got a one-line prompt and the gist codec's 50k-sentence corpus was thrown away; the rate
   was almost flat in model size.
 - **Strong test:** lossless rate of C1's 1012 test sentences under Qwen2.5 0.5B / 1.5B / 7B / 14B with the corpus
@@ -204,6 +204,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior work:** LLMZip (arXiv 2306.04050), Delétang et al. (arXiv 2309.10668), domain LoRA coders (arXiv
   2604.02343), Nacrith (arXiv 2602.19626), kNN-LM (arXiv 1911.00172). No test of a charged retrieval index against
   free in-context corpus samples for short sentences was found.
+- **Result (2026-12-24):** X1 PASS — 0.5B with 128 in-context corpus sentences codes in 44.0 bits, 4.2 below 7B
+  with the prompt; free context saves 7.4-9.5 bits on every coder, more than 0.5B → 14B. X2 FAIL — a sent index costs
+  +5.8 / +7.9 / +9.0 bits (256 / 4096 / 50k codebook) on 7B; uncharged, the neighbour saves only 2.2-6.6 bits.
+  X3 FAIL — decoder-side prefix retrieval saves 0.2 bits. X4: 40.7 → 40.3 bits from 7B to 14B under context; under
+  the bare prompt 14B is worse than 7B. The corpus pays only as free context, never as a charged index.
 - **Line:** C1 line, follow-up 1 of 3.
 
 ### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
