@@ -211,6 +211,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   the bare prompt 14B is worse than 7B. The corpus pays only as free context, never as a charged index.
 - **Line:** C1 line, follow-up 1 of 3.
 
+### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`running` since 2026-12-24, `experiments/c1c_llm_corpus_weights`)
+- **Origin:** C1b. The corpus is worth about 8 bits per sentence as free in-context examples and nothing as a sent
+  index. Both sides could instead share a coder fine-tuned on the corpus.
+- **Strong test:** LoRA (rank 16, all projections) on the 50k corpus for Qwen2.5 0.5B / 1.5B / 7B (3 seeds) and 14B
+  (1 seed), epoch picked on a disjoint dev slice; base and tuned coders scored under the prompt, the header alone,
+  32 and 128 in-context corpus sentences on C1's 1012 test sentences.
+- **Pre-stated (README):** W1: tuned + header beats base + 128 in context on 7B (CI below 0, every seed). W2: tuned +
+  128 in context beats the better of the two by >= 1 bit. W3: tuning shrinks the 0.5B-7B gap. W4 descriptive.
+- **Prior work:** FineZip (arXiv 2409.17141) tunes on the data it compresses; domain LoRA coders (arXiv 2604.02343).
+  No head-to-head of one shared corpus in the weights against in the context across sizes was found.
+- **Line:** C1 line, follow-up 2 of 3.
+
 ### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
 - **Origin:** Random-Ideas PRs #38, #50, #66. On MNIST, KRR-learned labels on 10 random real images per class beat
   full-teacher KD on an unseen MLP by +1.65 pt (IPC 10) and +8.4 pt (IPC 1). The loss and the teacher's architecture

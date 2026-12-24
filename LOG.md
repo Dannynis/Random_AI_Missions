@@ -2,6 +2,80 @@
 
 Newest entry first.
 
+## 2026-12-24 (daily orchestrator): C1b settled (X1 PASS, X2 FAIL, X3 FAIL): a shared corpus helps an LLM coder only as free context; C1c (the corpus in the weights against in the context) launched on one strong GPU
+
+Start state: compute reachable. The resubmitted C1b run had started overnight and completed in 1 h 51 min. No other
+lab job was running. Others' jobs were left alone.
+
+### Results and verdicts
+- **C1b: X1 PASS, X2 FAIL, X3 FAIL, as expected before the run.** Report `reports/2026-12-24-c1b-llm-context-codec`,
+  one figure.
+  - X1: Qwen2.5-0.5B with 128 corpus sentences in its context codes a sentence in 44.0 bits, 4.2 bits below 7B with
+    C1's prompt (CI [-4.7, -3.7]). Free context saves 7.4 to 9.5 bits on every coder. That is more than going from
+    0.5B to 14B under the prompt (1.9 bits).
+  - X2: sending the index of a similar corpus sentence costs +5.8, +7.9 and +9.0 bits on 7B (codebooks of 256, 4096
+    and 50k). With the index not charged, the neighbour saves 2.2 to 6.6 bits, which is 27 to 42 % of what the index
+    costs. A per-sentence fallback with a flag bit still loses 0.5 bits. Same on all four coders.
+  - X3: decoder-side prefix retrieval saves 0.2 bits (CI below 0, but a fifth of the 1-bit bar). Hit rates were 87 %
+    and 60 %, so the test was not starved of matches.
+  - X4: under 128 in context the rate falls 44.0 -> 42.1 -> 40.7 -> 40.3 bits from 0.5B to 14B. Under the bare prompt
+    14B is 1.5 bits worse than 7B.
+  - Meaning: the gist codec's central move, spending bits on an index into a shared corpus, has no value once an LLM
+    does the coding. The corpus is worth a lot only as free context.
+- Housekeeping: deleted the C1b checkpoints and the 7B / 14B weights (43 GB). Both were then downloaded again for
+  C1c; delete them once C1c is collected.
+
+### Explored and launched
+- Random-Ideas `2026-12-24-horn-split-rule-companding` (PR #89): split two-constraint thresholds and a companded
+  reference for the horn background matcher. CPU signal processing with small gradient-boosted models, so not a GPU
+  candidate.
+- **C1c (`experiments/c1c_llm_corpus_weights`), new. Follow-up 2 of 3 on the C1 line, and the only follow-up launched
+  today.**
+  - Question: put the same shared corpus into the coder's weights (a LoRA fine-tune, shared in advance like the corpus
+    itself) instead of its context. Is that better, do the two add up, and does tuning flatten the size ladder?
+  - Arms: Qwen2.5 0.5B / 1.5B / 7B with 3 fine-tuning seeds each, and 14B with 1 seed. Base and tuned coders are
+    scored under C1's prompt, the header alone, and 32 and 128 in-context corpus sentences. The epoch is picked on a
+    disjoint dev slice.
+  - Pre-stated, before any C1c run:
+    - W1: on 7B, tuned + header beats base + 128 in context (CI below 0, every seed).
+    - W2: tuned + 128 in context beats the better of those two by at least 1 bit.
+    - W3: tuning shrinks the 0.5B-7B gap.
+    - W4: descriptive.
+    - Expected: W1 PASS, W2 FAIL, W3 uncertain.
+  - Prior work (searched today): FineZip (arXiv 2409.17141) tunes on the very data it compresses, and domain LoRA
+    coders (arXiv 2604.02343) fit adapters to a domain. No head-to-head of one shared corpus in the weights against in
+    the context, across model sizes, was found.
+  - The tiny run (0.5B, 2048 training sentences, 1 epoch, 24 test sentences) passed in 3.4 min on a small GPU. One
+    epoch on that slice already matched 32 in-context examples. The collect step was also checked on synthetic inputs
+    for the 7B criteria. LoRA is written by hand; no extra package is needed.
+- **Strong GPUs: one slot used, one left empty.**
+  - C1c qualifies under rule (a): it fine-tunes 7B and 14B LLMs, whose frozen weights alone take 15 and 30 GB of GPU
+    memory. It is short (an estimated 3 to 5 h), and this is said plainly: it qualifies by model size, not by length.
+  - The second slot stays empty on purpose. No other qualifying experiment is ready, and F1 still waits on the owner.
+- **Small tier: empty**, for the fourth day. No small-model follow-up on an open line has an open question worth a
+  run (see the 2026-12-23 entry).
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 1 (C1c, waiting for a GPU at the end of this session); small = 0.
+- **Check next:**
+  1. C1c: read `summary.json`, settle W1 to W3, report W4 (selected epochs, adapter sizes, the prompt arm under
+     tuning), and write `reports/<date>-c1c-llm-corpus-weights` with a figure. Then delete the adapters in `ckpt/`
+     and the 7B and 14B weights. If the 14B fine-tune runs out of memory, resubmit with `C1C_BATCH=4` (it resumes).
+     If it hits a hardware fault, resubmit with that machine excluded.
+  2. The C1 line has one follow-up left after C1c. Pick it from the C1c result. Candidates: a longer or harder
+     corpus where a neighbour might carry more, or a lossy arm on top of the tuned coder.
+  3. If the owner approves F1, build it and tiny-test it at 0.5B on a small GPU first.
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** C1 is the only open line that needs them, and it has one follow-up left
+    after C1c. F1 is the standing proposal; the backlog has nothing else at the 1 B scale.
+  - **F1:** is it a new line, or part of the closed weak-label line?
+  - Closed lines, with the case for continuing given in the 2026-12-22 entry: D1 (one run at IPC 50 with a second
+    kernel family), weak-label T-F E1 to E13 (E13 is the one missing control; two strong GPUs for about 10 h), the
+    TF-SED short paper and the DESED audio for E11, and the A1 listening test.
+- **Known problems:** importing `peft` on the cluster hung, so C1c avoids it. Strong GPUs still mean long waits
+  behind other users' jobs. Three machines in the 48 GB pool stay excluded for GPU memory errors.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-23 (daily orchestrator): no verdicts; C1b lost to a hardware fault and resubmitted; F1 (LLM analogue of the anchor result) proposed to the owner; one strong slot used, one empty
 
 Start state: compute reachable. No lab job was running. Others' jobs were left alone.
