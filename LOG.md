@@ -2,6 +2,83 @@
 
 Newest entry first.
 
+## 2026-12-25 (daily orchestrator): C1c settled (W1 PASS, W2 FAIL, W3 PASS): the shared corpus belongs in the coder's weights; C1d (shared-corpus size from 5k to 2M) launched as the C1 line's last follow-up; both strong slots used
+
+Start state: compute reachable. C1c had run for 2 h 27 min and then failed. No other lab job was running. Others'
+jobs were left alone.
+
+### Results and verdicts
+- **C1c: W1 PASS, W2 FAIL, W3 PASS.** Report `reports/2026-12-25-c1c-llm-corpus-weights`, one figure.
+  - The run finished every fine-tune and every 0.5B, 1.5B and 7B arm. It then ran out of GPU memory while scoring the
+    descriptive 14B tuned coder: the logits of many short sequences packed into one batch. No criterion needs 14B, so
+    W1 to W3 were settled from the experiment's own collect step on the complete arms. The 14B arm was resumed with a
+    smaller scoring batch.
+  - W1: tuned 7B with the header alone is 2.24 bits cheaper than base 7B with 128 in-context corpus sentences
+    (CI [-2.52, -1.97], every seed). The weights win at every size (-2.9 bits on 0.5B, -2.5 on 1.5B).
+  - W2: context on top of the tuned coder changes the rate by +0.02 bits on 7B and at most -0.06 on the smaller
+    coders.
+  - W3: tuning shrinks the 0.5B-7B gap from 3.18 to 2.56 bits (difference -0.62, CI [-0.81, -0.45]).
+  - W4 so far: the best epoch is 1 of 3 on 7B and 2 of 3 on the smaller coders in every seed, and the third epoch
+    always hurts. Tuning also makes C1's prompt as good as the header. Seeds agree within 0.1 bit.
+  - Meaning: an LLM sentence codec should spend its shared corpus on fine-tuning the coder, not on context.
+- Housekeeping: the failed run's checkpoint (1.1 GB) was copied into the resumed run and then deleted. The lab uses
+  2.2 GB of run storage, plus the cached 7B and 14B weights.
+
+### Explored and launched
+- Random-Ideas `2026-12-25-difflogic-sparsity-pareto` (PR #90): a pass-through prior on logic-gate logits gives a
+  far better accuracy / live-gate front than narrower networks on MNIST.
+  - A CIFAR-10 version would fit the small tier, but prior work is close: trained Top-K sparsity (arXiv 2511.12340)
+    and SAT-based pruning (arXiv 2507.02585).
+  - Noted under B2 in `HYPOTHESES.md` and not built: a run would need those as baselines to say anything new.
+- **C1d (`experiments/c1d_llm_corpus_scaling`), new. Follow-up 3 of 3 on the C1 line, and the only follow-up
+  launched today.**
+  - Question: how many bits does each tenfold of shared corpus buy a tuned coder, and does more data close the size
+    ladder? C1c's dev curves point to the 50k corpus as the limit.
+  - Setup: nested corpora of 5k, 50k (C1c's), 500k and all 2.0M usable Tatoeba sentences, after removing every test
+    and dev sentence up to case and punctuation. Qwen2.5 0.5B and 7B have 3 seeds each, and 1.5B has 1 seed. C1c's
+    recipe is used, with the checkpoint picked over 10 dev checks.
+  - Pre-stated, before any C1d run:
+    - S1: on 7B, 500k is at least 1 bit cheaper than 50k (CI, every seed).
+    - S2: the 0.5B-7B gap is smaller at 500k than at 50k.
+    - S3: on 7B, the full corpus is at least 0.5 bit cheaper than 500k (one seed).
+    - S4: descriptive.
+    - Expected: S1 PASS, S2 FAIL, S3 uncertain.
+  - Prior work: arXiv 2402.17193 fits a joint law of fine-tuning data and model size on downstream metrics. No sweep
+    of a shared corpus against a codec's rate was found.
+  - The tiny run passed in 4.8 min on a small GPU. Even there, the rate fell from 512 to 2048 training sentences
+    (36.8 to 34.7 bits).
+- **Strong GPUs: both slots used.**
+  - Slot 1, the C1c resume, qualifies under rule (a): it scores a LoRA-tuned 14B LLM (30 GB of weights). It needs
+    about 20 minutes.
+  - Slot 2, C1d, qualifies under rule (a), since it fine-tunes Qwen2.5-7B, and under rule (b): an estimated 8 to 12 h
+    on one 48 GB GPU, with 4M training sentences on 7B alone.
+  - Both were waiting for a GPU at the end of the session.
+- **Small tier: empty**, for the fifth day. No open line has a small-model question worth a run, and the logic-gate
+  idea needs stronger baselines first.
+
+### Handoff for the next session
+- **Running/queued** (ids in `QUEUE.md`): strong = 2 (the C1c 14B resume and C1d, both waiting at session end);
+  small = 0.
+- **Check next:**
+  1. C1c resume: sync the final `summary.json`. Add the tuned 14B row to the report (W4) and rerun
+     `make_figures.py` on the final summary. Then delete `ckpt/` and the 14B weights. Keep the 7B weights for C1d.
+  2. C1d: when done, read `summary.json`, settle S1 to S3, describe S4 (bits per tenfold per model), and write
+     `reports/<date>-c1d-llm-corpus-scaling` with a figure of rate against log corpus size.
+     - If it hits the 24 h limit or is preempted past its retry: submit the same command, and copy the old `ckpt/`
+       into the new run dir while the new job is still waiting. The run dir is per job.
+     - Then delete the adapters and the 0.5B, 1.5B and 7B weights.
+  3. After C1d the C1 line is closed (4 experiments). Add it to "Needs the owner" with the case for continuing.
+- **Needs the owner:**
+  - **A direction for the strong GPUs after C1d.** It is the last experiment the C1 line allows. F1 is still the only
+    proposal at the 1 B scale.
+  - **F1:** is it a new line, or part of the closed weak-label line?
+  - Closed lines, with the case for continuing given in the 2026-12-22 entry: D1, weak-label T-F E1 to E13, the TF-SED
+    short paper and the DESED audio for E11, and the A1 listening test.
+- **Known problems:** scoring long-vocabulary logits for many short sequences at once can exhaust a 48 GB GPU; later
+  runs set a smaller scoring batch. Strong GPUs mean long waits behind other users' jobs. Three machines in the
+  48 GB pool stay excluded for GPU memory errors.
+- **Confidentiality:** grep clean apart from the known dataset-filename false positives.
+
 ## 2026-12-24 (daily orchestrator): C1b settled (X1 PASS, X2 FAIL, X3 FAIL): a shared corpus helps an LLM coder only as free context; C1c (the corpus in the weights against in the context) launched on one strong GPU
 
 Start state: compute reachable. The resubmitted C1b run had started overnight and completed in 1 h 51 min. No other
