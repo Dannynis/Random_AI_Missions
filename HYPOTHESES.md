@@ -96,6 +96,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   less memory and 8.5× fewer steps ("Light DLGNs", arXiv 2510.03250); straight-through training of gates and
   connections at depth is in arXiv 2607.09399. The daily run's ST trick is covered. Keep only as a cheap replication
   check unless a new angle appears; deprioritised below B5.
+- **2026-12-25 note:** the daily run `2026-12-25-difflogic-sparsity-pareto` found that a pass-through prior on the
+  gate logits gives a much better accuracy / live-gate front than a narrower network on MNIST. A GPU version on
+  CIFAR-10 would fit the small tier. Prior work is close: trained Top-K connection sparsity (LILogicNet,
+  arXiv 2511.12340), multi-stage pruning with SAT-based equivalence (arXiv 2507.02585), and TreeLogicNet's gate
+  counts. A run would have to beat those, not just a narrow net. Not built.
 
 ### B3. Mixture-of-experts routing versus dense at real scale  (`todo`)
 - **Origin:** PRs #3, #20, #40, #52. Learned routers recover 24-82 % of oracle gain; self-supervised features in a
@@ -211,7 +216,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   the bare prompt 14B is worse than 7B. The corpus pays only as free context, never as a charged index.
 - **Line:** C1 line, follow-up 1 of 3.
 
-### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`running` since 2026-12-24, `experiments/c1c_llm_corpus_weights`)
+### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`running` since 2026-12-24, resumed 2026-12-25 after running out of memory in its last scoring step; `experiments/c1c_llm_corpus_weights`)
 - **Origin:** C1b. The corpus is worth about 8 bits per sentence as free in-context examples and nothing as a sent
   index. Both sides could instead share a coder fine-tuned on the corpus.
 - **Strong test:** LoRA (rank 16, all projections) on the 50k corpus for Qwen2.5 0.5B / 1.5B / 7B (3 seeds) and 14B
@@ -222,6 +227,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Prior work:** FineZip (arXiv 2409.17141) tunes on the data it compresses; domain LoRA coders (arXiv 2604.02343).
   No head-to-head of one shared corpus in the weights against in the context across sizes was found.
 - **Line:** C1 line, follow-up 2 of 3.
+
+### C1d. How many bits does each tenfold of shared corpus buy a tuned LLM coder?  (`running` since 2026-12-25, `experiments/c1d_llm_corpus_scaling`)
+- **Origin:** C1c. A LoRA coder tuned on the 50k corpus beats 128 in-context sentences, context adds nothing on top,
+  and the dev rate stops falling after one epoch. So the corpus size, not the schedule, looks like the limit.
+- **Strong test:** nested shared corpora of 5k, 50k (C1c's), 500k and all ~2M filtered Tatoeba sentences. Qwen2.5
+  0.5B and 7B with 3 seeds, 1.5B with 1 seed. C1c's recipe, the checkpoint picked on the dev slice.
+- **Pre-stated (README):** S1: on 7B, 500k is at least 1 bit cheaper than 50k (CI, every seed). S2: the 0.5B-7B gap
+  is smaller at 500k than at 50k. S3: on 7B, the full corpus is at least 0.5 bit cheaper than 500k (one seed). S4
+  descriptive.
+- **Prior work:** arXiv 2402.17193 fits a joint law of fine-tuning data size and model size, judged on downstream
+  metrics. No sweep of a shared corpus's size against a codec's rate across model sizes was found.
+- **Line:** C1 line, follow-up 3 of 3. After C1d the line is closed unless the owner approves more.
 
 ### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
 - **Origin:** Random-Ideas PRs #38, #50, #66. On MNIST, KRR-learned labels on 10 random real images per class beat
