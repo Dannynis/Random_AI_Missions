@@ -7,7 +7,7 @@ Follow-up to C1c (`experiments/c1c_llm_corpus_weights`). C1 line, follow-up 3 of
 C1c's partial results (0.5B, 1.5B and 7B, all three seeds) showed three things:
 
 - A LoRA fine-tune on the shared 50k-sentence corpus codes a held-out sentence about 2.3 bits cheaper than 128
-  in-context corpus sentences on Qwen2.5-7B (36.5 against 38.8 bits).
+  in-context corpus sentences on Qwen2.5-7B (38.5 against 40.8 bits).
 - Context adds nothing on top of the tuned coder (at most 0.1 bit).
 - The dev code length is lowest after the first or second epoch and rises after that.
 

@@ -216,7 +216,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   the bare prompt 14B is worse than 7B. The corpus pays only as free context, never as a charged index.
 - **Line:** C1 line, follow-up 1 of 3.
 
-### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`running` since 2026-12-24, resumed 2026-12-25 after running out of memory in its last scoring step; `experiments/c1c_llm_corpus_weights`)
+### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`done` 2026-12-25: W1 PASS, W2 FAIL, W3 PASS; report `reports/2026-12-25-c1c-llm-corpus-weights`; the descriptive 14B tuned arm is still running)
 - **Origin:** C1b. The corpus is worth about 8 bits per sentence as free in-context examples and nothing as a sent
   index. Both sides could instead share a coder fine-tuned on the corpus.
 - **Strong test:** LoRA (rank 16, all projections) on the 50k corpus for Qwen2.5 0.5B / 1.5B / 7B (3 seeds) and 14B
