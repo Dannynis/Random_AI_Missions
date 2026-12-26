@@ -3,9 +3,9 @@
 **2026-12-25** · experiment `experiments/c1c_llm_corpus_weights` · origin: C1b (`reports/2026-12-24-c1b-llm-context-codec`) ·
 C1 line, follow-up 2 of 3
 
-Status: **W1 to W3 settled** on the complete 0.5B, 1.5B and 7B arms (3 fine-tuning seeds each). The descriptive 14B
-tuned arm (1 seed) ran out of GPU memory in its last scoring step. It has been resumed and will be added to W4 here
-when it finishes. No criterion depends on it.
+Status: **final.** W1 to W3 were settled on the complete 0.5B, 1.5B and 7B arms (3 fine-tuning seeds each). The
+descriptive 14B tuned arm (1 seed) first ran out of GPU memory in its last scoring step; it was resumed with a smaller
+scoring batch and finished on 2026-12-26. Its row is added below. No criterion depends on it.
 
 ## Question
 
@@ -40,7 +40,7 @@ Lossless bits per sentence, 1012 test sentences:
 | 0.5B | 51.6 | 53.5 | 44.0 | 41.1 | 41.1 | 41.0 |
 | 1.5B | 51.6 | 51.6 | 42.1 | 39.7 | 39.7 | 39.6 |
 | 7B | 48.2 | 48.9 | 40.8 | 38.5 | 38.5 | 38.5 |
-| 14B | 49.7 | 50.5 | 40.3 | pending | pending | pending |
+| 14B | 49.7 | 50.5 | 40.3 | 38.1 | 38.0 | 38.0 |
 
 - **W1 PASS.** Tuned 7B with the header alone costs 2.24 bits less than base 7B with 128 in-context sentences
   (CI [−2.52, −1.97]). All three seeds are cheaper on their own (38.5 bits each). The weights win at every size:
@@ -58,6 +58,10 @@ Lossless bits per sentence, 1012 test sentences:
     a gain of 9.7 to 11.9 bits over the base coder under the prompt.
   - Adapter sizes: 8.8 M (0.5B), 18.5 M (1.5B) and 40.4 M (7B) parameters. The corpus itself is about 2 MB of text.
   - Seeds agree to within 0.1 bit at every size.
+  - Tuned 14B (1 seed, added 2026-12-26): 38.04 bits with the header, 0.47 bits below tuned 7B and 2.26 bits below
+    base 14B with 128 in context (CI [−2.54, −2.00]). Context on top changes it by −0.004 bits. Its best epoch is 1 of
+    3, as on 7B, and its adapter has 68.8 M parameters. The tuned ladder is 41.1 → 39.7 → 38.5 → 38.0 bits from 0.5B
+    to 14B.
 
 ## What it means
 
@@ -82,5 +86,5 @@ Lossless bits per sentence, 1012 test sentences:
 ## Reproduce
 
 `experiments/c1c_llm_corpus_weights/run.sh` with `RUN_DIR` and `HF_HOME` set. The figure:
-`python make_figures.py ../../results/c1c_llm_corpus_weights interim` from this folder. The interim summary was made
-by the experiment's own `collect` step on the finished 0.5B, 1.5B and 7B arms.
+`python make_figures.py ../../results/c1c_llm_corpus_weights 1555246` from this folder (the final summary, all four
+sizes). The earlier interim summary was made by the experiment's own `collect` step on the 0.5B, 1.5B and 7B arms.

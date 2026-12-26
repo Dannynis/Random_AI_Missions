@@ -2,6 +2,64 @@
 
 Newest entry first.
 
+## 2026-12-26 (daily orchestrator): C1d settled (S1 PASS, S2 FAIL, S3 PASS): about 1.2 bits per tenfold of shared corpus, no saturation at 2M, size gap unchanged; C1c final with 14B; C1 line closed; nothing launched, both strong slots empty
+
+Start state: compute reachable. The C1c 14B resume had completed in 22 min and C1d in 9 h 44 min. No lab job was
+running. Others' jobs were left alone. The session was interrupted part-way and resumed, so no new experiment was
+designed today.
+
+### Results and verdicts
+- **C1d: S1 PASS, S2 FAIL, S3 PASS** (expected: PASS, FAIL, uncertain). Report
+  `reports/2026-12-26-c1d-llm-corpus-scaling`, one figure.
+  - Tuned coder with the header, bits per sentence at N = 5k / 50k / 500k / 2.0M: 0.5B 42.81 / 41.14 / 39.99 / 39.16,
+    1.5B 41.19 / 39.73 / 38.71 / 37.88, 7B 39.97 / 38.59 / 37.50 / 36.76. Fitted slopes −1.38, −1.25 and −1.22 bits
+    per tenfold.
+  - S1: on 7B, 500k is 1.08 bits cheaper than 50k (CI [−1.21, −0.95]), every seed. Clears the bar on its mean only.
+  - S2: the 0.5B − 7B gap is 2.56 bits at 50k and 2.49 at 500k (difference −0.07, CI [−0.18, +0.06]).
+  - S3: on 7B the full corpus is 0.74 bits cheaper than 500k (CI [−0.87, −0.62]), one seed.
+  - The 500k and full-corpus runs picked their last checkpoint (one epoch, still falling). The 5k and 50k runs
+    overfit.
+  - Meaning: the shared corpus keeps paying as it grows, and data and model size add up instead of trading off.
+- **C1c final.** The resumed 14B arm finished: tuned 14B with the header codes in 38.04 bits, 0.47 below tuned 7B and
+  2.26 below base 14B with 128 in context. Context on top adds nothing (−0.004). The report table and figure now
+  include it. W1 to W3 are unchanged.
+- **The C1 line is closed** (C1, C1b, C1c, C1d).
+- Housekeeping: deleted the adapters of both finished runs (their small per-sentence score files are kept) and the
+  cached 7B and 14B weights (43 GB). Lab run storage is 1.3 GB.
+
+### Explored and launched
+- Random-Ideas `2026-12-26-beep-streaming-pcen` (PR #91): concatenated-scene training, not a new front end, fixes
+  one-pass streaming false alarms of the 12k-parameter beep detector. CPU-scale with a tiny model, so not a GPU
+  candidate.
+- **Nothing launched.** No open line has a follow-up worth a run (C1 and D1 are now closed, and B4, B8 and A3 have no
+  open question; see the 2026-12-23 entry). No A1 follow-up was designed today, although the owner has now approved
+  that line to continue.
+- **Strong GPUs: both slots empty on purpose.** No qualifying experiment is ready. F1 still waits on the owner.
+- **Small tier: empty**, for the sixth day.
+
+### Handoff for the next session
+- **Running/queued:** strong = 0, small = 0.
+- **Check next:**
+  1. A1 is approved to continue (owner, 2026-12-26). Pick its next follow-up from the A1 report's open items: a
+     formal listening test with ABX and a second quality metric, several rooms, distances and devices, a working DeAR
+     baseline, or the play-and-record then Opus chain. Prefer one that fits the strong-GPU rule. The 16-bit model is
+     about 3 M parameters, so most A1 retraining belongs on the small tier unless a run needs more than 11 GB or 6 h.
+  2. If the owner approves F1, build it and tiny-test it at 0.5B on a small GPU first.
+  3. The untracked `experiments/a1_ota_watermark/listening/` folder and the untracked A1 result folders in the local
+     clone come from another session. Leave them alone until it is clear who owns them.
+- **Needs the owner:**
+  - **A direction for the strong GPUs.** C1 was the only open line that needed them. F1 is the standing proposal at
+    the 1 B scale, and nothing else in the backlog needs a model that large.
+  - **F1:** is it a new line, or part of the closed weak-label line?
+  - **C1 line (closed), case for continuing:** C1d's largest runs were still improving when they stopped. One more
+    run on one strong GPU, with the 500k and full corpora trained for 2 to 3 epochs at a larger LoRA rank, plus an
+    out-of-domain shared corpus, would show where the per-tenfold gain ends and how far it transfers.
+  - Closed lines, with the case for continuing given in the 2026-12-22 entry: D1, weak-label T-F E1 to E13, the TF-SED
+    short paper and the DESED audio for E11.
+- **Known problems:** strong GPUs mean long waits behind other users' jobs. Three machines in the 48 GB pool stay
+  excluded for GPU memory errors.
+- **Confidentiality:** see the grep note in the commit step.
+
 ## 2026-12-25 (daily orchestrator): C1c settled (W1 PASS, W2 FAIL, W3 PASS): the shared corpus belongs in the coder's weights; C1d (shared-corpus size from 5k to 2M) launched as the C1 line's last follow-up; both strong slots used
 
 Start state: compute reachable. C1c had run for 2 h 27 min and then failed. No other lab job was running. Others'

@@ -216,7 +216,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   the bare prompt 14B is worse than 7B. The corpus pays only as free context, never as a charged index.
 - **Line:** C1 line, follow-up 1 of 3.
 
-### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`done` 2026-12-25: W1 PASS, W2 FAIL, W3 PASS; report `reports/2026-12-25-c1c-llm-corpus-weights`; the descriptive 14B tuned arm is still running)
+### C1c. Should the shared corpus live in the LLM coder's weights or in its context?  (`done` 2026-12-25: W1 PASS, W2 FAIL, W3 PASS; report `reports/2026-12-25-c1c-llm-corpus-weights`; 14B row added 2026-12-26)
 - **Origin:** C1b. The corpus is worth about 8 bits per sentence as free in-context examples and nothing as a sent
   index. Both sides could instead share a coder fine-tuned on the corpus.
 - **Strong test:** LoRA (rank 16, all projections) on the 50k corpus for Qwen2.5 0.5B / 1.5B / 7B (3 seeds) and 14B
@@ -226,9 +226,12 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   128 in context beats the better of the two by >= 1 bit. W3: tuning shrinks the 0.5B-7B gap. W4 descriptive.
 - **Prior work:** FineZip (arXiv 2409.17141) tunes on the data it compresses; domain LoRA coders (arXiv 2604.02343).
   No head-to-head of one shared corpus in the weights against in the context across sizes was found.
+- **Result:** tuned 7B + header is 2.24 bits cheaper than base 7B + 128 in context; context on top of the tuned
+  coder adds nothing (+0.02); tuning shrinks the 0.5B-7B gap from 3.18 to 2.56 bits. Tuned ladder 41.1 / 39.7 / 38.5 /
+  38.0 bits for 0.5B / 1.5B / 7B / 14B.
 - **Line:** C1 line, follow-up 2 of 3.
 
-### C1d. How many bits does each tenfold of shared corpus buy a tuned LLM coder?  (`running` since 2026-12-25, `experiments/c1d_llm_corpus_scaling`)
+### C1d. How many bits does each tenfold of shared corpus buy a tuned LLM coder?  (`done` 2026-12-26: S1 PASS, S2 FAIL, S3 PASS; report `reports/2026-12-26-c1d-llm-corpus-scaling`)
 - **Origin:** C1c. A LoRA coder tuned on the 50k corpus beats 128 in-context sentences, context adds nothing on top,
   and the dev rate stops falling after one epoch. So the corpus size, not the schedule, looks like the limit.
 - **Strong test:** nested shared corpora of 5k, 50k (C1c's), 500k and all ~2M filtered Tatoeba sentences. Qwen2.5
@@ -238,7 +241,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   descriptive.
 - **Prior work:** arXiv 2402.17193 fits a joint law of fine-tuning data size and model size, judged on downstream
   metrics. No sweep of a shared corpus's size against a codec's rate across model sizes was found.
-- **Line:** C1 line, follow-up 3 of 3. After C1d the line is closed unless the owner approves more.
+- **Result (2026-12-26):** about 1.2 to 1.4 bits per sentence per tenfold of shared corpus on every coder, close to
+  linear in log N from 5k to 2.0M, still falling at the full corpus (7B: 39.97 / 38.59 / 37.50 / 36.76). S1: 500k
+  vs 50k on 7B −1.08 bits (CI [−1.21, −0.95]). S2: the 0.5B-7B gap stays at about 2.5 bits (−0.07, CI crosses 0).
+  S3: full vs 500k −0.74 bits. Data and model size add up; data does not replace size.
+- **Line:** C1 line, follow-up 3 of 3. **The line is closed** (C1, C1b, C1c, C1d); nothing more without the owner.
 
 ### D1. Learned KRR labels vs early-stopped-teacher soft labels on random real CIFAR images  (`done`: `reports/2026-12-02-d1-dd-labels` — D1 FAIL, D2 FAIL)
 - **Origin:** Random-Ideas PRs #38, #50, #66. On MNIST, KRR-learned labels on 10 random real images per class beat
