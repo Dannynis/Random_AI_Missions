@@ -2,6 +2,66 @@
 
 Newest entry first.
 
+## 2026-12-27 (daily orchestrator): lines G and H started: both literature surveys done (57 and 53 verified papers); G1 and H1 built and pushed but not submitted, because the compute was unreachable for most of the session; both strong slots empty
+
+Start state: no lab job running or queued, and nothing finished since the last entry, so there was nothing to collect.
+Others' jobs were left alone. Partway through the session the compute stopped accepting connections and did not come
+back for the rest of it. The models and datasets that G1 and H1 need had been fetched to the compute's cache before
+that.
+
+### Results and verdicts
+- No verdicts today (no runs finished).
+- **G0 survey: compressed reasoning language** (`reports/2026-12-27-g0-reasoning-compression-survey`, 57 papers, each
+  checked on its arXiv page). On GSM8K, prompted notations stay within about 3 points of chain of thought at about 40 %
+  of its tokens on 7B and larger models (Sketch-of-Thought), but lose 8 to 25 points at 1.5 to 3B (Chain of Draft).
+  Trained token skipping at half the tokens costs 9.3 points at 3B and 1.7 at 14B. Below 10 % of the tokens only latent
+  methods remain, at a cost of 13 points or more. Gap: no paper compares prompted notations, notation fine-tuning,
+  learned codes and latents on the same models across 1B to 14B, none measures bits, and none covers maths, logic and
+  multi-hop with the same arms.
+- **H0 survey: input compression at equal effect** (`reports/2026-12-27-h0-input-compression-survey`, 53 papers, each
+  checked on its arXiv page). Compressors from 2x to 500x are mature (LLMLingua family, RL-trained compressors,
+  rewriting, soft tokens, text as image), but nearly all are scored by accuracy against gold answers. KL between output
+  distributions on the original and compressed input was confirmed in only one paper (Spectral-LSH, 2026), and
+  tokenizer-aware synonym substitution was not found. Gap: a behaviour-equivalence benchmark at matched token savings,
+  with a noise floor from edits that should not change behaviour.
+- Three of the citations behind the gaps were spot-checked again by opening their pages: all three exist and match.
+
+### Explored and launched
+- **G1 built** (`experiments/g1_prompted_notations`): seven prompted arms (direct, CoT, be concise, Chain of Draft,
+  symbols only, a task notation, symbols under a 25 % budget) on Qwen2.5-Instruct 1.5B / 3B / 7B / 14B, on GSM8K,
+  ProntoQA and StrategyQA. It records reasoning tokens and reasoning bits (self-information under the generating model,
+  from one teacher-forced pass). Greedy on every item, plus 3 sampled seeds on 300 items. Criteria N1 to N3 are in its
+  README. Qwen3 is left out because the installed model library cannot load it.
+- **H1 built** (`experiments/h1_input_equivalence`): random deletion, LLMLingua-2 and a 7B rewriter under a budget, each
+  at 10 / 20 / 35 %, plus tokenizer-aware substitution and a same-length paraphrase (the noise floor). Targets are
+  Qwen2.5-Instruct 1.5B / 7B / 14B on 400 GSM8K and 300 ProntoQA items. Readouts are same answer as on the original,
+  mean KL over the reference response, and accuracy. Criteria Q1 to Q3 are in its README.
+- **Neither is tiny-tested or submitted:** both need the compute, which was unreachable.
+- **F1** is approved and marked `running` in the backlog, but it is not built. It comes after G and H.
+- **A1** (approved to continue): no follow-up today, since G and H come first.
+- Random-Ideas: no new daily run since 2026-12-26.
+- **Strong GPUs: both slots empty.** The two qualifying experiments (G1 and H1, with models of 1.5B to 14B) are ready,
+  but they could not be submitted.
+- **Small tier: empty.**
+
+### Handoff for the next session
+- **Running/queued:** strong = 0, small = 0.
+- **Do first:**
+  1. Pull on the compute. Tiny-test G1 (`run.sh tiny 1.5B`) and H1 (`run.sh tiny 1.5B`) on the small tier. H1 needs the
+     LLMLingua-2 package (install it without letting it change the installed model library) and the WordNet data. Check
+     in the tiny output that the ProntoQA and StrategyQA field parsing, answer parsing, reasoning-token counts and bits
+     look right.
+  2. Then submit G1 as two strong jobs (1.5B, 3B, 7B in one, 14B in the other) and H1 as one, keeping to 2 strong GPUs
+     at once. Suggested order: G1 14B and H1 first, then G1 1.5B to 7B when a slot frees.
+  3. The models (Qwen2.5-Instruct 1.5B, 3B, 7B, 14B) and the three datasets are already in the compute's cache. Check
+     that the 14B download finished.
+- **Needs the owner:**
+  - Closed lines, each with its case for continuing given in earlier entries: C1 (see 2026-12-26), D1, and the
+    weak-label line E1 to E13.
+- **Known problems:** the compute was unreachable over SSH for most of this session, while the workstation's internet
+  was fine. Three machines in the 48 GB pool stay excluded for GPU memory errors.
+- **Confidentiality:** the grep was run before every push.
+
 ## 2026-12-26 (daily orchestrator): C1d settled (S1 PASS, S2 FAIL, S3 PASS): about 1.2 bits per tenfold of shared corpus, no saturation at 2M, size gap unchanged; C1c final with 14B; C1 line closed; nothing launched, both strong slots empty
 
 Start state: compute reachable. The C1c 14B resume had completed in 22 min and C1d in 9 h 44 min. No lab job was
