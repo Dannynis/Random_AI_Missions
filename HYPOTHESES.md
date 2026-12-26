@@ -57,6 +57,30 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   a 27B open model averaging under 5 on three MinAtar games against about 450 for the best closed model. A local
   7B to 32B ladder would repeat that floor. Revisit only if the owner wants it for their own work on this topic.
 
+### G. Compressed reasoning language: how far can an LLM's reasoning be compressed?  (`running`, owner line 2026-12-26; survey `reports/2026-12-27-g0-reasoning-compression-survey`)
+- **Question:** the model reasons in its own compact language (symbolic notation, a trained shorthand, a learned
+  discrete code, or continuous latents) in place of natural-language chain of thought. Measure reasoning tokens and
+  bits against accuracy (the rate-accuracy frontier) at 1.5B to 14B on maths, logic and multi-hop sets.
+- **Survey (57 papers, 2022 to 2026-12):** prompted notations hold within about 3 points at about 40 % of the CoT tokens
+  on 7B and larger models but lose 8 to 25 points at 1.5 to 3B; below 10 % of the tokens only latent methods remain, at
+  a cost of 13 points or more. No paper compares all four families on the same models across sizes, and none reports
+  bits.
+- **G1 (built 2026-12-27):** prompted notations (direct, CoT, be-concise, Chain of Draft, equations-only, a domain
+  notation, a notation under a 25 % token budget) on Qwen2.5-Instruct 1.5B / 3B / 7B / 14B, GSM8K, ProntoQA and
+  StrategyQA, with tokens and self-information bits. Criteria in `experiments/g1_prompted_notations/README.md`.
+- **Next arms:** notation fine-tuning (G2), learned discrete code with a length penalty, continuous latents as the
+  token floor.
+
+### H. Input compression at equal effect  (`running`, owner line 2026-12-26; survey `reports/2026-12-27-h0-input-compression-survey`)
+- **Question:** compress, reorder or rephrase an input (including tokenizer-aware word swaps) so the model reads fewer
+  tokens but behaves the same: same answer, and a small divergence between output distributions, not only accuracy.
+- **Survey (53 papers):** compressors from 2x to 500x are mature (LLMLingua family, RL compressors, soft tokens,
+  text as image), but nearly all are scored by task accuracy. Output-distribution divergence on the original and
+  compressed input is rare, and tokenizer-aware synonym substitution was not found.
+- **H1 (to build):** a behaviour-equivalence benchmark at matched token savings with a noise floor from
+  meaning-null edits: truncation, LLMLingua-2, LLM rewrite under a budget and tokenizer-aware substitution on
+  Qwen2.5 1.5B / 7B / 14B, scored by answer agreement and KL. Proposed criterion in the survey's last section.
+
 ## Tier B: scale checks that settle open questions
 
 ### B1. Forward-Forward: is the loss the problem, not locality?  (`done`: `reports/2026-11-27-b1-ff-depth` — H1 FAIL, H2 PASS with plateau; B1b P1/P2 FAIL; B1c W1/W2 FAIL)
@@ -490,7 +514,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Next:** build the clip-length and time-only scoring changes in the bench, fetch the data on the workstation, and
   validate at tiny scale.
 
-### F1 (candidate, needs the owner). Does label fine-tuning erase token-level evidence localisation in a 1-8B LLM, and does a mild L2-SP anchor keep it?  (`todo`, not built)
+### F1. Does label fine-tuning erase token-level evidence localisation in a 1-8B LLM, and does a mild L2-SP anchor keep it?  (`running`: approved by the owner 2026-12-26 as a new line; not built yet, after G and H)
 - **Origin:** the weak-label sound-event line (E3, E9, E12): fine-tuning on clip tags destroyed time-frequency
   localisation, and a mild L2-SP anchor gave part of it back on two of three backbones. F1 asks the same question in
   text, where models of about 1 B parameters and more are the norm.
