@@ -9,17 +9,9 @@ if [ "${1:-}" = "tiny" ]; then export G1_TINY=1; shift; fi
 SIZES=${*:-1.5B 3B 7B 14B}
 python g1_bench.py data
 for s in $SIZES; do
-  M=Qwen/Qwen2.5-$s-Instruct
-  # greedy, every arm; cot first because the budget arm is set from its median length
-  for t in gsm8k prontoqa strategyqa; do
-    for a in cot direct concise cod eqs domain budget; do python g1_bench.py gen "$M" "$t" "$a"; done
-  done
-  # sampled runs (T=0.7, 3 seeds) on the fixed 300-item subset, for the arms the criteria compare
-  if [ -z "${G1_TINY:-}" ]; then
-    for seed in 0 1 2; do for t in gsm8k prontoqa strategyqa; do
-      for a in cot concise eqs domain; do python g1_bench.py gen "$M" "$t" "$a" "$seed"; done
-    done; done
-  fi
+  # one process per model: greedy on every arm (cot first, since the budget arm is set from its median length),
+  # then sampled runs (T=0.7, seeds 0-2) on the fixed 300-item subset for cot, concise, eqs and domain
+  python g1_bench.py sweep "Qwen/Qwen2.5-$s-Instruct"
   python g1_bench.py collect > /dev/null
 done
 python g1_bench.py collect

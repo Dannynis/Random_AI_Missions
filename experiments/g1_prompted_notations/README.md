@@ -52,9 +52,16 @@ Let a *compressed point* be a notation arm (`eqs`, `domain`, `budget`) whose med
 N1 PASS at 7B and 14B and FAIL at 1.5B (Sketch-of-Thought keeps 14B within about 1 point at 40 % of the tokens; Chain of
 Draft loses 8 to 18 points at 1.5 to 3B). N2 uncertain. N3 likely PASS.
 
+## Tiny test (2026-12-27, 6 items per task, 1.5B, output capped at 160 tokens)
+Every arm ran end to end, including answer parsing, reasoning-token counts, bits and collection. Answer parsing was
+right on all three tasks, and every arm except `cot` produced its answer line. The 160-token cap of the tiny test
+truncated `cot` on ProntoQA. The full run allows 640 tokens. Each model is now loaded once per job (a `sweep`
+subcommand runs every shard in one process), and finished shards are still skipped on resume.
+
 ## Compute
-Inference only. 1.5B to 7B on one 48 GB GPU (about 3 to 5 h), 14B on a second (about 4 to 6 h). Qualifies for the strong
-GPUs by model size (1.5B to 14B run at scale; 14B in bf16 needs about 30 GB).
+Inference only. 14B, then 7B, in bf16 on one 48 GB GPU (qualifies for the strong GPUs by model size). 1.5B and 3B on
+two 11 GB GPUs, which do not support bf16, so they run in fp16. The item order is fixed by seed, so the three jobs
+cover the same items, and their shards are merged for the report.
 
 ## Files
 - `g1_bench.py`: data, generation with bits, collection.

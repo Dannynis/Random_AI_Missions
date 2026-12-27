@@ -414,6 +414,17 @@ if __name__ == "__main__":
         cmd_data()
     elif c == "gen":
         cmd_gen(*sys.argv[2:])
+    elif c == "sweep":
+        # every shard for one model in one process (the model is loaded once); same order as run.sh documents
+        m = sys.argv[2]
+        for t in TASKS:
+            for a in ["cot", "direct", "concise", "cod", "eqs", "domain", "budget"]:
+                cmd_gen(m, t, a)
+        if not TINY:
+            for s in (0, 1, 2):
+                for t in TASKS:
+                    for a in ["cot", "concise", "eqs", "domain"]:
+                        cmd_gen(m, t, a, s)
     elif c == "collect":
         cmd_collect()
     else:

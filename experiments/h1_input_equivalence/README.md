@@ -48,6 +48,16 @@ pure substitution on short, plain text may be below 3 %. Q3 likely PASS.
 Inputs are short (GSM8K, ProntoQA). Long-context QA, where compressors are usually applied, is the obvious next set.
 The rewriter is a 7B model, which is also one of the target models.
 
+## Tiny test (2026-12-27, 6 items per task, 1.5B as both rewriter and target)
+The whole pipeline ran end to end (all 11 conditions, reference responses, KL, collection). Two problems were found in
+the `rewrite` arm and fixed before the full run. First, the 1.5B rewriter sometimes solved the GSM8K problem in place
+of compressing it ("James runs 120 miles a week.", with the question gone). Second, it ignored the token budget, so all
+three targets gave the same output. The rewrite prompt now says not to solve or answer the problem. A rewrite that
+drops the question mark of an input that has one is rejected and retried (3 attempts for every arm, including `null`).
+If no attempt is valid, the item keeps its original text, and the run counts these fallbacks. The full run uses the 7B
+rewriter, and savings are always reported as measured, not as targeted. `tokswap` saved 2 % on GSM8K and 0 % on
+ProntoQA at this size, so Q2's 3 % bar may fail.
+
 ## Compute
 Inference only: one 48 GB GPU, about 6 to 9 h for the three sizes. Qualifies for the strong GPUs by model size (7B and
 14B target models, a 7B rewriter).

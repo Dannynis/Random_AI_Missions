@@ -9,9 +9,9 @@ if [ "${1:-}" = "tiny" ]; then export H1_TINY=1; shift; fi
 SIZES=${*:-1.5B 7B 14B}
 CONDS="randdel:0.1 randdel:0.2 randdel:0.35 lingua2:0.1 lingua2:0.2 lingua2:0.35 rewrite:0.1 rewrite:0.2 rewrite:0.35 tokswap:0 null:0"
 python h1_bench.py data
-for c in $CONDS; do IFS=: read -r m r <<< "$c"; python h1_bench.py compress "$m" "$r"; done
+python h1_bench.py compressall $CONDS
 for s in $SIZES; do
-  for c in $CONDS; do IFS=: read -r m r <<< "$c"; python h1_bench.py eval "Qwen/Qwen2.5-$s-Instruct" "$m" "$r"; done
+  python h1_bench.py evalall "Qwen/Qwen2.5-$s-Instruct" $CONDS
   python h1_bench.py collect > /dev/null
 done
 python h1_bench.py collect

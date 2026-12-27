@@ -155,7 +155,8 @@ def chat_generate(model_name, msgs_list, max_new=400, bs=32):
 
 REWRITE_SYS = ("You compress text for a language model. Rewrite the user's text so that it is as short as possible, "
                "at most {k} tokens, while keeping every fact, number, name, condition and the question itself. You may "
-               "drop filler words, use abbreviations, digits and symbols, and reorder. Output only the rewritten text.")
+               "drop filler words, use abbreviations, digits and symbols, and reorder. Do not solve the problem, answer the "
+               "question or add anything. Output only the rewritten text.")
 NULL_SYS = ("Paraphrase the user's text in different words. Keep every fact, number, name, condition and the question "
             "itself, and keep about the same length. Output only the paraphrased text.")
 
@@ -165,7 +166,7 @@ def _rewrite(items, rate, system, budgeted):
     best = {it["id"]: None for it in flat}
     target = {it["id"]: max(4, math.floor(ntok(it["text"]) * (1 - rate))) for it in flat}
     pending = flat
-    for attempt in range(3 if budgeted else 1):
+    for attempt in range(3):
         if not pending:
             break
         k = {it["id"]: max(4, int(target[it["id"]] * (0.85 ** attempt))) for it in pending}
@@ -175,11 +176,21 @@ def _rewrite(items, rate, system, budgeted):
         nxt = []
         for it, o in zip(pending, outs):
             cur = best[it["id"]]
-            if cur is None or ntok(o) < ntok(cur):
+            # a rewrite that drops the question (the rewriter answered or truncated it) is not a valid compression
+            valid = "?" in o or "?" not in it["text"]
+            if valid and (cur is None or ntok(o) < ntok(cur)):
                 best[it["id"]] = o
-            if budgeted and ntok(best[it["id"]]) > target[it["id"]]:
+            if budgeted and (best[it["id"]] is None or ntok(best[it["id"]]) > target[it["id"]]):
+                nxt.append(it)
+            elif not budgeted and best[it["id"]] is None:
                 nxt.append(it)
         pending = nxt
+    # no valid rewrite in any attempt: fall back to the original text (zero savings), and count it
+    fallback = [k for k, v in best.items() if v is None]
+    for it in flat:
+        if best[it["id"]] is None:
+            best[it["id"]] = it["text"]
+    print(f"rewrite fallbacks to the original text: {len(fallback)} of {len(flat)}", flush=True)
     return best
 
 
@@ -395,5 +406,16 @@ def cmd_collect():
 
 if __name__ == "__main__":
     c = sys.argv[1]
+    if c == "evalall":
+        # every condition for one target model in one process (the model is loaded once)
+        for spec in sys.argv[3:]:
+            m, r = spec.split(":")
+            cmd_eval(sys.argv[2], m, r)
+        sys.exit(0)
+    if c == "compressall":
+        for spec in sys.argv[2:]:
+            m, r = spec.split(":")
+            cmd_compress(m, r)
+        sys.exit(0)
     {"data": lambda: cmd_data(), "compress": lambda: cmd_compress(*sys.argv[2:4]),
      "eval": lambda: cmd_eval(*sys.argv[2:5]), "collect": lambda: cmd_collect()}[c]()
