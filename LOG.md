@@ -2,6 +2,61 @@
 
 Newest entry first.
 
+## 2026-12-27 (daily orchestrator, second session): G1 and H1 tiny-tested and launched; both strong slots claimed (waiting for GPUs), two small GPUs running G1
+
+Start state: the compute was reachable again. No lab job was running or queued, and nothing had finished, so there was
+nothing to collect. Others' jobs were left alone. The 14B model download had completed.
+
+### Results and verdicts
+- No verdicts today (no full run has finished yet).
+- **G1 tiny test** (6 items per task, 1.5B, 160-token cap): every arm, answer parser, reasoning-token count, bits pass
+  and the collection step worked on GSM8K, ProntoQA and StrategyQA. The only failures were truncations caused by the
+  tiny cap.
+- **H1 tiny test** (6 items per task, 1.5B as both rewriter and target): all 11 conditions, the reference responses, KL
+  and the collection step worked. LLMLingua-2 hit its target savings (11 / 20 / 34 % on GSM8K). Random deletion already
+  moved the answer on most GSM8K items at 10 %. Tokenizer-aware substitution saved only 2 % on GSM8K and 0 % on
+  ProntoQA, so H1's Q2 bar of 3 % may fail. Two problems in the rewrite arm were found and fixed before the full run:
+  - the small rewriter sometimes solved the problem in place of compressing it, dropping the question;
+  - it ignored the token budget.
+  The prompt now forbids solving, a rewrite without the question is rejected and retried, and any item with no valid
+  rewrite keeps its original text (these fallbacks are counted). The full run uses the 7B rewriter, and savings are
+  reported as measured.
+- Efficiency fix: both experiments now load each model once per job, not once per arm (G1 would otherwise have
+  reloaded 14B about 57 times). Resuming still skips finished shards.
+
+### Explored and launched
+- **G1 full**: 14B then 7B (bf16) on one 48 GB GPU; 1.5B and 3B on two 11 GB GPUs (fp16, since those GPUs have no
+  bf16). The items are the same in all three jobs, so their shards are merged for the report.
+- **H1 full**: Qwen2.5-Instruct 1.5B, 7B and 14B as targets, with the 7B rewriter, on one 48 GB GPU.
+- **Strong GPUs: both slots used, by G1 (14B and 7B) and H1 (7B and 14B targets, 7B rewriter).** Both qualify by model
+  size. They were waiting for GPUs at the end of the session.
+- **Small tier: 2 of 3** (G1 1.5B and 3B, running).
+- **F1** (approved): not built yet. Both strong slots are taken by G and H, which come first.
+- **A1** (approved to continue): no follow-up today. G and H come first.
+- Random-Ideas: one new run, `2026-12-27-nca-late-ramp` (PR #92). It shows that a re-seed ramp confined to the
+  second half of training nearly matches the full ramp for the persistent NCA classifier. It is a 7.7k-parameter CPU
+  model, so it is not a GPU candidate.
+
+### Handoff for the next session
+- **Running/queued:** strong = 2 (G1 14B then 7B, and H1, both waiting for GPUs at the end of the session); small = 2
+  (G1 1.5B and 3B, running).
+- **Check next:**
+  1. Collect G1 1.5B and 3B first (expected within hours). Check truncation rates of `cot` on ProntoQA at 640 tokens
+     and format compliance of the notation arms before the strong runs finish.
+  2. When H1 finishes, read the rewrite fallback count in its log and the measured savings per target. Then settle Q1
+     to Q3, and write `reports/<date>-h1-input-equivalence`.
+  3. When G1 finishes, merge the three run folders, settle N1 to N3, and write `reports/<date>-g1-prompted-notations`
+     with the rate-accuracy figure (tokens and bits).
+  4. If a strong slot frees with G and H still needing nothing, build F1 (tiny test at 1.5B on a small GPU first).
+- **Needs the owner:**
+  - Closed lines, each with its case for continuing given in earlier entries: C1 (see 2026-12-26), D1, and the
+    weak-label line E1 to E13.
+- **Known problems:** strong GPUs mean long waits behind other users' jobs. Three machines in the 48 GB pool stay
+  excluded for GPU memory errors. G1's small sizes run in fp16 and its large sizes in bf16. This is a small confound for
+  the bits readout, to be noted in the report.
+- **Confidentiality:** the grep was run before every push. Its only hits are the known false positives (dataset
+  file names such as `train-00000-of-...`).
+
 ## 2026-12-27 (daily orchestrator): lines G and H started: both literature surveys done (57 and 53 verified papers); G1 and H1 built and pushed but not submitted, because the compute was unreachable for most of the session; both strong slots empty
 
 Start state: no lab job running or queued, and nothing finished since the last entry, so there was nothing to collect.
