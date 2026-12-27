@@ -68,6 +68,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **G1 (built 2026-12-27):** prompted notations (direct, CoT, be-concise, Chain of Draft, equations-only, a domain
   notation, a notation under a 25 % token budget) on Qwen2.5-Instruct 1.5B / 3B / 7B / 14B, GSM8K, ProntoQA and
   StrategyQA, with tokens and self-information bits. Criteria in `experiments/g1_prompted_notations/README.md`.
+  Tiny-tested and launched 2026-12-27 (14B and 7B on a 48 GB GPU, 1.5B and 3B on 11 GB GPUs).
 - **Next arms:** notation fine-tuning (G2), learned discrete code with a length penalty, continuous latents as the
   token floor.
 
@@ -77,7 +78,7 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
 - **Survey (53 papers):** compressors from 2x to 500x are mature (LLMLingua family, RL compressors, soft tokens,
   text as image), but nearly all are scored by task accuracy. Output-distribution divergence on the original and
   compressed input is rare, and tokenizer-aware synonym substitution was not found.
-- **H1 (to build):** a behaviour-equivalence benchmark at matched token savings with a noise floor from
+- **H1 (built, tiny-tested and launched 2026-12-27, `experiments/h1_input_equivalence`, criteria Q1 to Q3):** a behaviour-equivalence benchmark at matched token savings with a noise floor from
   meaning-null edits: truncation, LLMLingua-2, LLM rewrite under a budget and tokenizer-aware substitution on
   Qwen2.5 1.5B / 7B / 14B, scored by answer agreement and KL. Proposed criterion in the survey's last section.
 
