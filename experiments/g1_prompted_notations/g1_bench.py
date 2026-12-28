@@ -260,6 +260,8 @@ def batch_size(model_name, arm):
     big = "14B" in model_name or "7B" in model_name
     if arm == "direct":
         return 64
+    if "3B" in model_name:
+        return 32  # 3B in fp16 runs out of memory at 96 on an 11 GB GPU
     return 24 if "14B" in model_name else 48 if big else 96
 
 
