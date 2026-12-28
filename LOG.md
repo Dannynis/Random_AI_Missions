@@ -2,6 +2,79 @@
 
 Newest entry first.
 
+## 2026-12-28 (daily orchestrator): G1 settled (N1 FAIL, N3 PASS) and H1 settled (Q1, Q2, Q3 FAIL); G2 (notation fine-tuning) built and queued on both strong slots behind its tiny test; the small tier failed
+
+Start state: every job from 2026-12-27 had ended. G1 14B and 7B, H1 and G1 1.5B had completed. G1 3B had failed after
+2 minutes with GPU out-of-memory at batch 96 in fp16 on an 11 GB GPU. Others' jobs were left alone.
+
+### Results and verdicts
+- **G1 (prompted notations), 1.5B / 7B / 14B; 3B rerunning:** report `reports/2026-12-28-g1-prompted-notations`.
+  - **N1 FAIL.** No notation at 40 % or less of CoT's tokens comes within 2 points of CoT on GSM8K at any size. 3B
+    cannot change this, since N1 needs two sizes. The best compressed point loses 27.4 points at 1.5B, 24.9 at 7B and
+    10.1 at 14B (greedy).
+  - **N2 not applicable.**
+  - **N3 PASS.** The notation's cost is 17 points smaller at 14B than at 1.5B.
+  - "Be concise" is the strong cheap baseline: 14B keeps 93.8 against CoT's 93.9 at 47 % of the tokens.
+  - Notation tokens carry few bits. At 14B, `eqs` uses 16 % of CoT's tokens but only 4 % of its bits.
+  - On StrategyQA the triple-chain notation beats CoT at 7B (+6.8) and 14B (+3.2). CoT barely beats no reasoning on
+    that task.
+  - ProntoQA logic does not compress better under prompting: 10 to 28 points lost at 7B and 14B.
+- **H1 (input compression scored by behaviour):** report `reports/2026-12-28-h1-input-equivalence`.
+  - **Q1 FAIL.** The 7B rewriter ignores the budget, saving about 38 % at every target, and keeps only 76 to 79 % of
+    answers. Its KL is 6 to 8 times LLMLingua-2's.
+  - **Q2 FAIL.** Tokenizer-aware substitution saves 0 to 1 %.
+  - **Q3 FAIL.** The KL order is `lingua2` < `randdel` < `rewrite`.
+  - LLMLingua-2 is the gentlest compressor at 10 to 20 %. At 14B it keeps 88.5 % of answers at 19 % savings.
+  - A same-length paraphrase already changes 10 to 15 % of answers.
+  - Token-level KL and same-answer rate rank the methods differently. Random deletion of 10 % has low KL but changes
+    42 to 46 % of answers. So H2 needs an answer-level divergence.
+
+### Explored and launched
+- **G2 built** (`experiments/g2_notation_sft`; criteria T1 to T3 in its README; one follow-up on line G).
+  - Setup: LoRA fine-tuning of Qwen2.5-Instruct 1.5B / 3B / 7B / 14B on the same GSM8K training items, written three
+    ways: the gold rationale in words, only the gold calculator equations, or the answer only. 3 seeds each.
+  - Readout: GSM8K test accuracy with reasoning tokens and bits.
+  - Prior work checked: TokenSkip fine-tunes on pruned CoT, Chain of Draft proposes but does not test fine-tuning, and
+    GSM8K-Aug latent work uses GPT-2 or 1B models. No one compares words with equations at equal data across sizes.
+  - Its tiny test (1.5B, 256 items) is queued. Both full jobs start only if the tiny test exits cleanly.
+- **G1 3B** resubmitted with a smaller batch.
+- **Strong GPUs: both slots used by G2.** One job runs 1.5B, 3B and 7B; the other runs 14B. They qualify as
+  fine-tuning of 1.5B to 14B LLMs. Both were waiting at the end of the session (behind the tiny test, and the 48 GB
+  queue was congested).
+- **Small tier:** the small-GPU machine failed during the session. Every job there stops at GPU start-up, with no GPU
+  visible to the job: five jobs, including two G1 3B attempts and two G2 tiny tests. As a stand-in, the tiny test and
+  G1 3B run on 24 GB GPUs that are not among the reserved strong types, counted against the small-tier budget (2 of 3).
+  G1 3B therefore runs in bf16; 1.5B ran in fp16.
+- **H2 not built today.** Line H's follow-up comes next session: an answer-level divergence from sampled answers, plus
+  long inputs.
+- **F1** (approved): not built; G and H come first. **A1** (approved): no follow-up today.
+- Random-Ideas: one new run, `2026-12-28-cqt-fp-background-norm` (PR #93). In CQT fingerprinting, de-duplicated cell
+  voting adds 3.7 points of TPR at 8000 references, and the decay with corpus size is mostly shortlist recall. It is a
+  CPU-scale method, not a GPU candidate.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong = 2: G2 1.5B to 7B and G2 14B, both waiting on the tiny test.
+  - small-tier stand-in = 2: the G2 tiny test and G1 3B.
+- **Check next:**
+  1. The G2 tiny test result. If it failed, the two full jobs will never start. Cancel them, fix, rerun the tiny test
+     and resubmit.
+  2. Once G2 runs: training loss, format compliance of the `eqs` arm, and how far the 14B job gets in 24 h (9 runs; it
+     may need a resumed second job).
+  3. G1 3B: merge it into the G1 report and figure (fp16 / bf16 note).
+  4. Build H2 (answer-level divergence from sampled answers, next to token KL; long-context inputs; a budget-obeying
+     rewriter or sentence-level extraction). Tiny-test it, then run it when a strong slot frees.
+- **Needs the owner:**
+  - The small-GPU machine stopped working on 2026-12-28. Jobs there see no GPU, so the driver or management library
+    looks broken. The owner's own long job is listed there too. It needs an admin.
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1 to
+    E13.
+- **Known problems:**
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors.
+  - The 48 GB queue is congested.
+- **Confidentiality:** the grep was run before every push. Its only hits are the known dataset-file-name false
+  positives.
+
 ## 2026-12-27 (daily orchestrator, second session): G1 and H1 tiny-tested and launched; both strong slots claimed (waiting for GPUs), two small GPUs running G1
 
 Start state: the compute was reachable again. No lab job was running or queued, and nothing had finished, so there was
