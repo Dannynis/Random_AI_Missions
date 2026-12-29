@@ -9,6 +9,7 @@ if [ "${1:-}" = "tiny" ]; then export G2_TINY=1; shift; fi
 SIZES=${*:-1.5B 3B 7B 14B}
 python g2_sft.py data
 for s in $SIZES; do
+  if [ "$s" = "14B" ]; then export G2_MICRO=${G2_MICRO:-4}; fi
   python g2_sft.py sweep "Qwen/Qwen2.5-$s-Instruct"
 done
 python g2_sft.py collect

@@ -34,6 +34,7 @@ ARMS = ["nl", "eqs", "direct"]
 SEEDS = [0] if TINY else [int(s) for s in os.environ.get("G2_SEEDS", "0 1 2").split()]
 EPOCHS = 1 if TINY else 2
 BATCH = 16
+MICRO = int(os.environ.get("G2_MICRO", "16"))  # micro-batch size; 14B needs 4 on a 48 GB GPU
 RANK, ALPHA = 16, 32
 LR = float(os.environ.get("G2_LR", "2e-4"))
 SAVE_EVERY = 100
@@ -175,19 +176,26 @@ def train(tok, model, params, model_name, arm, seed):
     t0, run = time.time(), []
     for s in range(st["step"], total):
         chunk = [data[i] for i in batches[s]]
-        L = max(len(ids) for ids, _ in chunk)
-        x = torch.full((len(chunk), L), pad, dtype=torch.long)
-        m = torch.zeros_like(x)
-        lab = torch.full_like(x, -100)
-        for r, (ids, n_p) in enumerate(chunk):
-            x[r, :len(ids)] = torch.tensor(ids)
-            m[r, :len(ids)] = 1
-            lab[r, n_p:len(ids)] = torch.tensor(ids[n_p:])
-        loss = model(input_ids=x.cuda(), attention_mask=m.cuda(), labels=lab.cuda()).loss
-        loss.backward()
+        # Micro-batches with token-weighted accumulation: the same update as one batch of BATCH, in less memory.
+        ntok = sum(len(ids) - n_p for ids, n_p in chunk)
+        tot = 0.0
+        for c0 in range(0, len(chunk), MICRO):
+            sub = chunk[c0:c0 + MICRO]
+            L = max(len(ids) for ids, _ in sub)
+            x = torch.full((len(sub), L), pad, dtype=torch.long)
+            m = torch.zeros_like(x)
+            lab = torch.full_like(x, -100)
+            for r, (ids, n_p) in enumerate(sub):
+                x[r, :len(ids)] = torch.tensor(ids)
+                m[r, :len(ids)] = 1
+                lab[r, n_p:len(ids)] = torch.tensor(ids[n_p:])
+            w = sum(len(ids) - n_p for ids, n_p in sub) / ntok
+            loss = model(input_ids=x.cuda(), attention_mask=m.cuda(), labels=lab.cuda()).loss * w
+            loss.backward()
+            tot += loss.item()
         torch.nn.utils.clip_grad_norm_(params.values(), 1.0)
         opt.step(), sched.step(), opt.zero_grad(set_to_none=True)
-        run.append(loss.item())
+        run.append(tot)
         if (s + 1) % SAVE_EVERY == 0 or s + 1 == total:
             st["step"] = s + 1
             st["losses"].append(float(sum(run) / len(run)))
