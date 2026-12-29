@@ -2,6 +2,84 @@
 
 Newest entry first.
 
+## 2026-12-29 (daily orchestrator): G2 interim (T1 PASS, T2 PASS so far): equation-only fine-tuning matches word fine-tuning at about 36 % of the tokens; G2 14B fixed and resubmitted; G3 (self-distilled notation) and H2 (answer-distribution divergence on multi-paragraph inputs) built, tiny-tested and queued; small tier working again
+
+Start state: G2 1.5B to 7B had completed (9 h 24 min). G2 14B had failed after 26 minutes with GPU out-of-memory in
+the loss: 16 sequences times a 152k vocabulary. The G2 tiny test and G1 3B had completed. Others' jobs were left
+alone.
+
+### Results and verdicts
+- **G2 (notation fine-tuning), 1.5B / 3B / 7B; 14B rerunning:** interim report `reports/2026-12-29-g2-notation-sft`.
+  - **T1 PASS.** At every finished size, LoRA fine-tuning on bare gold equations is as accurate as fine-tuning on the
+    gold word rationales: +0.6, +0.8 and +1.0 points, within the seed spread. It uses 35 to 37 % of the reasoning
+    tokens and about 14 % of the bits. 14B cannot change the verdict.
+  - **T2 PASS so far.** Trained equations beat the best prompted notation (G1) by 7.2, 9.1 and 8.5 points. The 14B
+    bar is 88.8.
+  - **T3 pending, likely FAIL:** there is no gap at 1.5B for size to shrink.
+  - **Caveat, stated in the report:** both fine-tuned arms sit 18 to 21 points below the same base model prompted
+    with CoT. Fine-tuning on GSM8K's short gold rationales hurts these instruction-tuned models whatever the format.
+    So the notation is not the bottleneck; the training data is. Answer-only fine-tuning is also below answer-only
+    prompting, at 20.0 against 23.7 at 7B.
+- **G1 3B** finished and is merged into `reports/2026-12-28-g1-prompted-notations` and its figure. The best
+  compressed point at 3B is `eqs` at 16 % of CoT's tokens, −27.7 points. N1 FAIL and N3 PASS are unchanged. The fall
+  in the notation's cost happens between 7B and 14B.
+
+### Explored and launched
+- **G2 14B fixed:** gradient accumulation over token-weighted micro-batches gives the same update as batch 16.
+  14B uses micro-batches of 4. Resubmitted on a strong GPU.
+- **G3 built** (`experiments/g3_selfdistill_notation`, criteria U1 to U3; line G's one follow-up today):
+  - Setup: each base model answers the 7378 G2 training questions with G1's CoT prompt. Kept: its correct answers
+    from which at least one equation can be extracted. It is then fine-tuned on those traces kept in words
+    (`own_nl`) or reduced to their arithmetic equations (`own_eqs`). G2's recipe; 1.5B / 3B / 7B; 3 seeds.
+  - Question: does a self-distilled notation stay within 3 points of the model's own prompted CoT at 40 % of its
+    tokens or less?
+  - Prior work: Munkhbat et al. 2025 (2502.20122) self-train on their own concise samples but keep words. C3oT and
+    TokenSkip compress prose. No one reduces the model's own traces to a notation.
+  - Tiny test passed (1.5B, 256 items). The model solved 70 % of training items; 87 % of the correct ones gave
+    equations, 2.7 per item. The last equation equals the answer in 82 % of items.
+- **H2 built** (`experiments/h2_answer_divergence`, criteria R1 to R3; line H's one follow-up today):
+  - Data: 400 HotpotQA distractor questions with ten paragraphs each, about 1.2k tokens.
+  - Arms: random deletion, LLMLingua-2, query-aware sentence extraction and random sentences, each at 25 / 50 / 75 %
+    removed, plus the gold paragraphs as an oracle. Sizes 1.5B / 7B / 14B.
+  - Behaviour readout: total variation between 8 sampled answers on the compressed and the original input, against a
+    resampling floor, next to greedy change, token KL and F1.
+  - Prior work: GMSA states answer-distribution matching as the goal but scores accuracy. LongLLMLingua uses KL only
+    as an objective. A study of six compressors scores against gold.
+  - The first tiny test ran out of memory on an 11 GB GPU (16 prompts × 8 samples); a batch override fixed it. The
+    second passed.
+- **Strong GPUs (2 at once):** G2 14B (LoRA fine-tuning of a 14B LLM; about 10 h) and G3 (fine-tuning of 1.5B to 7B
+  LLMs; about 10 to 14 h). Both were waiting for a 48 GB GPU at the end of the session. H2 full (7B and 14B inference at
+  scale) is chained to start only after G2 14B ends, so no more than 2 strong jobs run at once.
+- **Small tier:** working again (a test job sees its GPU). It was used today only for the two tiny tests.
+- **F1** (approved): not built; G and H come first. **A1** (approved): no follow-up today.
+- Random-Ideas: one new run, `2026-12-29-ff-softmax-threshold` (PR #94). Label-free Forward-Forward on MNIST: a
+  threshold term on the K = 16 softmax moves along a Pareto front between few-label and full-label error. It is a
+  CPU-scale MNIST result, not a GPU candidate.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong: G2 14B and G3 full (1.5B to 7B), both waiting for GPUs.
+  - chained: H2 full (1.5B / 7B / 14B), which starts when G2 14B ends.
+  - small: none.
+- **Check next:**
+  1. G2 14B: T2 (bar 88.8) and T3. Then finalise the G2 report and figure.
+  2. G3: the data stats per size (`out/data_stats.json`), U1 to U3, and a report. If U1 fails (the model's own CoT
+     also hurts), the drop comes from fine-tuning itself, not the data. Then compare with a lower learning rate or
+     fewer steps.
+  3. H2: R1 to R3, a report and figures (TV against savings per method and size, with the floor).
+  4. Line G's next step after G3: a learned discrete code with a length penalty, or continuous latents as the token
+     floor. Line H after H2: a budget-obeying abstractive rewriter on long inputs.
+- **Needs the owner:**
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1 to
+    E13.
+- **Known problems:**
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors.
+  - The 48 GB queue is congested.
+  - 14B fine-tuning needs micro-batches of 4.
+  - Sampling 8 answers on 1.2k-token prompts needs at most 2 prompts per batch on 11 GB GPUs.
+- **Confidentiality:** the grep was run before every push. Its only hits are the known dataset-file-name false
+  positives.
+
 ## 2026-12-28 (daily orchestrator): G1 settled (N1 FAIL, N3 PASS) and H1 settled (Q1, Q2, Q3 FAIL); G2 (notation fine-tuning) built and queued on both strong slots behind its tiny test; the small tier failed
 
 Start state: every job from 2026-12-27 had ended. G1 14B and 7B, H1 and G1 1.5B had completed. G1 3B had failed after

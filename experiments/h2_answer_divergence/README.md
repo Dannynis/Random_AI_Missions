@@ -58,3 +58,9 @@ about 6 to 9 h in all. Qualifies for the strong tier by model size (7B and 14B t
 ## Files
 - `h2_bench.py`: data, compressors (reuses H1's LLMLingua-2, random deletion and token KL), sampling, collection.
 - `run.sh [tiny] [sizes]`: resumable driver. Output: `out/metrics.json`, `out/summary.md`.
+
+## Tiny test (2026-12-29, 8 items, 1.5B, K = 4)
+The pipeline ran end to end on an 11 GB GPU with 2 prompts per batch (the first try ran out of memory at 16).
+Measured savings match the targets (24 to 25 %, 48 to 50 %, 73 to 75 %; the gold paragraphs alone save 84 %). With
+K = 4 the resampling floor is high (TV 0.34): two small sample sets differ by chance. Both sides of every comparison use
+the same number of samples, so the floor and the compressed-input TV carry the same bias. The full run uses K = 8.
