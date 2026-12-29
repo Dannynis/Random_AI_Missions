@@ -198,6 +198,8 @@ def answer_batch(model_name, msgs_list, n_samples):
 
 
 def bs_for(model_name):
+    if os.environ.get("H2_BS"):                      # prompts per batch (each expands to K samples); small GPUs need 2
+        return int(os.environ["H2_BS"])
     return 4 if "14B" in model_name else 8 if "7B" in model_name else 16
 
 
