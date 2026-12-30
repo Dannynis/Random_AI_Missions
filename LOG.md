@@ -2,6 +2,77 @@
 
 Newest entry first.
 
+## 2026-12-30 (daily orchestrator): G2 final (T1 PASS, T2 FAIL at 14B, T3 FAIL); G3 settled (U1 PASS, U2 FAIL, U3 FAIL): the model's own CoT keeps accuracy when self-distilled, its equations do not; H2 ran out of memory and was resubmitted; G4 (verified own steps) built, tiny-tested and queued
+
+Start state: G2 14B (7 h 28 min) and G3 (10 h 11 min) had completed. H2 full had failed after 13 minutes: it ran out of
+GPU memory at 1.5B, before any answer was scored. Others' jobs were left alone.
+
+### Results and verdicts
+- **G2 (notation fine-tuning), final with 14B:** `reports/2026-12-29-g2-notation-sft`, now final.
+  - 14B: words 82.9, equations 83.1 (28 against 76 tokens), answer only 35.4.
+  - **T1 PASS** at all four sizes: equations are as accurate as words, within 0.2 to 1.0 points.
+  - **T2 FAIL:** at 14B, trained equations are 0.7 points *below* the best prompted notation (83.8), against a bar
+    of 88.8. Up to 7B, training beat prompting by 7 to 9 points.
+  - **T3 FAIL:** there is no words-to-equations gap at any size, so there is nothing for scale to shrink.
+- **G3 (self-distilled notation):** report `reports/2026-12-30-g3-selfdistill-notation`.
+  - **U1 PASS:** fine-tuning on the model's own correct CoT stays within 1.3 points of prompted CoT at 3B and 7B
+    (82.9 and 90.6). So G2's drop came from the gold data. 1.5B loses 13.9 points.
+  - **U2 FAIL:** the same traces cut to their equations lose 30.4, 27.0 and 18.7 points, at 11 to 15 % of the tokens.
+  - **U3 FAIL, reversed:** the model's own equations are worse than the gold equations, by 10.2, 8.5 and 2.2 points.
+  - Diagnosis on the 7B targets: 4.7 % of the extracted equations are false; 14 % of items contain one; in 20 % the
+    last equation is not the answer. Gold equations are clean by construction. Even so, clean gold equations are
+    still 16 points under CoT at 7B, so the words carry part of the computation.
+- **H2:** no result yet. The cause was 16 prompts × 16 samples of 1.4k tokens in one batch. Batches are now capped
+  by sequences (64 / 32 / 16 at 1.5B / 7B / 14B). Resubmitted with yesterday's compressed inputs reused.
+
+### Explored and launched
+- **G4 built** (`experiments/g4_verified_steps`, criteria W1 to W3; line G's one follow-up today):
+  - Data: verified traces only. Every equation is true, and the last one equals the answer: 4548 of 6937 correct 7B
+    traces are kept.
+  - Arms: full words (`v_nl`); equation sentences each with the sentence before it (`v_lines`, 67 % of the
+    characters); equations only (`v_eqs`). Same items, G2's recipe, 1.5B / 3B / 7B, 3 seeds. G3's generations
+    are reused.
+  - It separates extraction noise (W1: `v_eqs` beats G3 `own_eqs` by 5 or more points) from what the words carry
+    (W2: `v_lines` within 3 points of `v_nl` at 70 % of the tokens or fewer).
+  - Prior work: step pruning with self-training (DRP 2505.13975, SGP-CoT, STOP, the step-importance score of
+    2510.24941) already scores and drops steps with a model. G4 is a narrow rule-based ablation that explains G3.
+  - The tiny test passed (1.5B, 256 items, 108 kept).
+- **Strong GPUs (2 at once), both waiting for a 48 GB GPU at the end of the session:**
+  - H2 full: inference with 1.5B, 7B and 14B LLMs at scale, 8 to 16 samples per item, about 6 to 12 h.
+  - G4 full: 27 LoRA fine-tuning runs of 1.5B to 7B LLMs, about 10 to 14 h.
+- **Small tier:** used only for the G4 tiny test. No small-model work is ready.
+- **Line H:** the H2 resubmission is a repair, not a new follow-up. No H3 today: H2 must be read first.
+- **F1** (approved): still not built; G and H take both strong slots. **A1** (approved): no follow-up.
+- Random-Ideas: one new run, `2026-12-30-trig-guarded-whiten-2state` (CPU-scale audio DSP). It is not a GPU
+  candidate.
+- Disk: LoRA adapters of finished G2 and G3 runs were deleted; the lab's run outputs are 1.6 GB.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong: H2 full and G4 full, both waiting for a GPU.
+  - small: none.
+- **Check next:**
+  1. H2: R1 to R3, a report and figures (total variation against savings per method and size, with the
+     resampling floor).
+  2. G4: W1 to W3, a report, and one frontier figure with G1 to G4.
+  3. Line G after G4:
+     - if W2 passes: the next compact language keeps short labels with the equations (for example
+       `cost = 5*3 = 15`), produced by a rewriter;
+     - if W2 fails: words carry computation, and the token floor needs latent reasoning (a CODI-style
+       distillation).
+  4. Line H after H2: a budget-obeying abstractive rewriter on long inputs.
+  5. If a strong slot frees with neither line ready, start building F1.
+- **Needs the owner:**
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1
+    to E13.
+- **Known problems:**
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors.
+  - The 48 GB queue is congested.
+  - 14B fine-tuning needs micro-batches of 4.
+  - H2 needs at most about 64 / 32 / 16 sequences per batch at 1.5B / 7B / 14B on 48 GB.
+- **Confidentiality:** the grep was run before every push. Its only hits are the known dataset-file-name false
+  positives.
+
 ## 2026-12-29 (daily orchestrator): G2 interim (T1 PASS, T2 PASS so far): equation-only fine-tuning matches word fine-tuning at about 36 % of the tokens; G2 14B fixed and resubmitted; G3 (self-distilled notation) and H2 (answer-distribution divergence on multi-paragraph inputs) built, tiny-tested and queued; small tier working again
 
 Start state: G2 1.5B to 7B had completed (9 h 24 min). G2 14B had failed after 26 minutes with GPU out-of-memory in
