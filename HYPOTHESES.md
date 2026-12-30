@@ -70,14 +70,18 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   GSM8K (1.5B / 7B / 14B; 27.7 at 3B). "Be concise" keeps 14B within 0.1 points at 47 % of the tokens. Notation tokens carry far
   fewer bits than prose (14B `eqs`: 16 % of the tokens, 4 % of the bits). On StrategyQA the triple notation beats CoT
   at 7B and 14B, where CoT barely beats no reasoning.
-- **G2 (`running`: 1.5B / 3B / 7B done 2026-12-29, 14B rerunning after a memory fix; interim report
-  `reports/2026-12-29-g2-notation-sft`): T1 PASS, T2 PASS so far, T3 pending.** At equal data, LoRA fine-tuning on
-  bare gold equations is as accurate as on gold word rationales (+0.6 / +0.8 / +1.0 points) at 35 to 37 % of the
-  reasoning tokens, and beats the best prompted notation by 7 to 9 points. But both SFT arms sit 18 to 21 points below
-  the base model's prompted CoT: the gold rationales, not the notation, are the bottleneck.
-- **G3 (`running`, built 2026-12-29, `experiments/g3_selfdistill_notation`, criteria U1 to U3):** the same fine-tuning
-  on each model's own correct greedy CoT, kept in words or reduced to its arithmetic equations (1.5B / 3B / 7B, 3 seeds).
-  Tests whether a self-distilled notation stays within 3 points of the model's prompted CoT.
+- **G2 (`done` 2026-12-30, report `reports/2026-12-29-g2-notation-sft`): T1 PASS, T2 FAIL, T3 FAIL.** At equal data,
+  LoRA fine-tuning on bare gold equations is as accurate as on gold word rationales at every size (+0.2 to +1.0
+  points) at 35 to 37 % of the reasoning tokens. It beats the best prompted notation by 7 to 9 points up to 7B, but not
+  at 14B (83.1 against 83.8). Both SFT arms sit 11 to 21 points below the base model's prompted CoT: the gold
+  rationales, not the notation, are the bottleneck.
+- **G3 (`done` 2026-12-30, report `reports/2026-12-30-g3-selfdistill-notation`): U1 PASS, U2 FAIL, U3 FAIL.** Fine-tuning
+  on the model's own correct CoT keeps prompted accuracy at 3B and 7B (−1.3, −1.1). The same traces reduced to their
+  equations lose 19 to 30 points and are worse than the gold equations; the rule-based extraction is noisy (14 % of
+  items hold a false equation, 20 % miss the last step).
+- **G4 (`running`, built 2026-12-30, `experiments/g4_verified_steps`, criteria W1 to W3):** the model's own verified
+  traces only (all equations true, last equation = answer), as full words, as equation sentences with the sentence
+  before each (about 67 % of the characters), or as equations only. Separates extraction noise from what the words carry.
 - **Next arms:** learned discrete code with a length penalty, continuous latents as the token floor.
 
 ### H. Input compression at equal effect  (`running`, owner line 2026-12-26; survey `reports/2026-12-27-h0-input-compression-survey`)
@@ -92,7 +96,8 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   answers. A same-length paraphrase already changes 10 to 15 % of answers. Tokenizer-aware substitution saves only 0 to
   1 %. Token-level KL over the reference response and same-answer rate rank the methods differently, so neither alone
   scores a compressor.
-- **H2 (`running`, built 2026-12-29, `experiments/h2_answer_divergence`, criteria R1 to R3):** 400 HotpotQA
+- **H2 (`running`, built 2026-12-29, first full run ran out of memory 2026-12-30 and was resubmitted with a cap on
+  sequences per batch; `experiments/h2_answer_divergence`, criteria R1 to R3):** 400 HotpotQA
   distractor questions (ten paragraphs, about 1.3k tokens); random deletion, LLMLingua-2, query-aware sentence
   extraction and random sentences at 25 / 50 / 75 % removed, plus the gold paragraphs as an oracle; 1.5B / 7B / 14B.
   Behaviour = total variation between 8 sampled answers on the compressed and the original input, against a resampling
