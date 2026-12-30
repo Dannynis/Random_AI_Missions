@@ -197,10 +197,13 @@ def answer_batch(model_name, msgs_list, n_samples):
     return greedy, samp
 
 
-def bs_for(model_name):
-    if os.environ.get("H2_BS"):                      # prompts per batch (each expands to K samples); small GPUs need 2
+def bs_for(model_name, n_samples):
+    """Prompts per batch. Each prompt expands to n_samples sequences of about 1.4k tokens, so the limit is on
+    sequences per batch (a batch of 16 prompts x 16 samples ran out of memory on a 48 GB GPU at 1.5B)."""
+    if os.environ.get("H2_BS"):                      # small GPUs need 2
         return int(os.environ["H2_BS"])
-    return 4 if "14B" in model_name else 8 if "7B" in model_name else 16
+    seqs = 16 if "14B" in model_name else 32 if "7B" in model_name else 64
+    return max(1, seqs // n_samples)
 
 
 def run_cond(model_name, items, cond, texts, n_samples, ref=None):
@@ -211,7 +214,7 @@ def run_cond(model_name, items, cond, texts, n_samples, ref=None):
     import torch
     torch.manual_seed(zlib.crc32(cond.encode()))
     t0 = time.time()
-    bs = bs_for(model_name)
+    bs = bs_for(model_name, n_samples)
     with open(p, "a") as fh:
         for b in range(0, len(todo), bs):
             chunk = todo[b:b + bs]
