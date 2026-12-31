@@ -26,8 +26,13 @@ concise" (G1) gives 83.5 % at 62 tokens and beats every rule-built view. G5 asks
 - **Rewriter:** Qwen2.5-7B-Instruct, the same for all sizes. One worked example, at temperature 0.7.
   - For each trace and budget (40 % and 20 % of the reasoning's characters, at least 24), it writes a greedy
     shorthand plus 4 samples.
-  - A candidate is accepted if it fits the budget, its last number equals the answer, and it has no answer line.
-  - The shortest accepted candidate is kept. Items keep only if both budgets have an accepted rewrite.
+  - A candidate is accepted if it fits the budget, its last number equals the answer, it has no answer line, and it
+    contains every intermediate result (the right-hand side of every verified equation) of the source trace.
+  - The greedy rewrite is kept if accepted, else the first accepted sample. Items are kept only if both budgets have
+    an accepted rewrite.
+  - Design change after the first tiny test, before any full run: picking the *shortest* answer-correct candidate,
+    without the intermediate-result check, collapsed both budgets to near answer-only text (about 10 % of the
+    characters, steps dropped). The check and the greedy preference fix that.
 - **Arms on the same kept items:**
   - `s_nl`: the trace unchanged;
   - `sh40`: the shorthand at no more than 40 % of the characters;

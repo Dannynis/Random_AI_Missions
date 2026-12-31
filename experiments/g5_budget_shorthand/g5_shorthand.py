@@ -4,7 +4,8 @@ G4 trained each model on its own verified chain of thought (CoT) in three rule-b
 equation sentences (`v_lines`) and bare equations (`v_eqs`). Accuracy fell almost linearly as text was cut, and
 no view beat prompting the base model to "be concise". G5 lets a model choose what to keep instead of a rule:
 a fixed rewriter LLM rewrites each verified CoT into a shorthand under a hard character budget (40 % or 20 % of the
-original). A rewrite is accepted only if it fits the budget and its last number equals the answer.
+original). A rewrite is accepted only if it fits the budget, its last number equals the answer, and it contains every
+intermediate result of the verified trace; the rewriter's greedy output is preferred, else the first valid sample.
 Arms (same items in all three):
   s_nl   the verified CoT, unchanged (control)
   sh40   shorthand, at most 40 % of the CoT's characters
@@ -75,8 +76,13 @@ def last_num(s):
     return nums[-1].replace(",", "").rstrip(".") if nums else ""
 
 
-def valid(cand, n, ans):
-    return 0 < len(cand) <= n and g4.same_num(last_num(cand) or "nan", ans) and "Answer" not in cand
+def valid(cand, n, ans, values):
+    """Fits the budget, ends at the answer, and keeps every intermediate result of the verified trace (so steps
+    cannot be dropped: a first tiny test without this check collapsed to near answer-only rewrites)."""
+    if not (0 < len(cand) <= n) or "Answer" in cand or not g4.same_num(last_num(cand) or "nan", ans):
+        return False
+    nums = [x.replace(",", "").rstrip(".") for x in re.findall(r"-?\d[\d,]*\.?\d*", cand)]
+    return all(any(g4.same_num(x, v) or g4.same_num(x.lstrip("-"), v.lstrip("-")) for x in nums) for v in values)
 
 
 def cmd_rewrite(model_name):
@@ -132,22 +138,23 @@ def cmd_build5(model_name):
     for ln in open(rw_path(model_name)):
         x = json.loads(ln)
         rw[(x["id"], x["arm"])] = x["cands"]
-    out, why = [], {a: {"greedy_valid": 0, "any_valid": 0, "over_budget": 0, "wrong_last": 0} for a in BUDGETS}
+    out, why = [], {a: {"greedy_valid": 0, "any_valid": 0, "over_budget": 0, "missing_step": 0} for a in BUDGETS}
     for r in rows:
         reas = reasoning_of(r["sol"]["v_nl"])
         ans = r["sol"]["v_nl"].rsplit("Answer: ", 1)[1].strip()
         sol = {"s_nl": r["sol"]["v_nl"]}
+        values = [e.rsplit("=", 1)[1] for e in g3.extract_eqs(r["sol"]["v_nl"])]
         for a, frac in BUDGETS.items():
             n = budget_chars(reas, frac)
             cands = rw.get((r["id"], a), [])
-            ok = [c for c in cands if valid(c, n, ans)]
-            if cands and valid(cands[0], n, ans):
+            ok = [c for c in cands if valid(c, n, ans, values)]
+            if cands and valid(cands[0], n, ans, values):
                 why[a]["greedy_valid"] += 1
             if ok:
                 why[a]["any_valid"] += 1
-                sol[a] = min(ok, key=len) + f"\nAnswer: {ans}"
+                sol[a] = ok[0] + f"\nAnswer: {ans}"          # greedy if valid, else the first valid sample
             elif cands:
-                why[a]["over_budget" if all(len(c) > n for c in cands) else "wrong_last"] += 1
+                why[a]["over_budget" if all(len(c) > n for c in cands) else "missing_step"] += 1
         if all(a in sol for a in BUDGETS):
             out.append({"id": r["id"], "q": r["q"], "sol": sol})
     g2.jdump(out, p)
