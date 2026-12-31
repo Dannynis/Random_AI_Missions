@@ -2,6 +2,86 @@
 
 Newest entry first.
 
+## 2026-12-31 (daily orchestrator): G4 settled (W1 FAIL, W2 FAIL, W3 PASS): the words around the equations carry computation, and no rule-built text format beats prompted "be concise"; H2 interim (R1 FAIL, R3 FAIL settled; R2 PASS at 1.5B and 7B), 14B rerunning; G5 (budgeted model-written shorthand) built, tiny-tested and queued
+
+Start state: G4 had completed (8 h 36 min). H2 had failed after 3 h 36 min: 1.5B and 7B were complete, and 14B ran
+out of GPU memory on the original-input condition after 256 of 400 items. Others' jobs were left alone.
+
+### Results and verdicts
+- **G4 (verified own steps):** report `reports/2026-12-31-g4-verified-steps`, final.
+  - 7B: words 91.0, equation sentences 84.6, equations 75.1, at 185 / 139 / 29 median reasoning tokens.
+  - **W1 FAIL:** verified equations beat G3's unfiltered ones by only +3.4 / +4.3 / +2.1 points. Extraction noise is
+    real but small. At 7B, verified own equations equal the gold equations (75.1 against 75.2).
+  - **W2 FAIL:** equation sentences are 6.0 / 10.9 / 6.4 points under full words, at 84 / 56 / 75 % of the tokens.
+  - **W3 PASS:** the verification filter does not hurt; words stay within 2.1 points of G3.
+  - Meaning: accuracy falls almost linearly as text is cut away; the words carry computation. No trained rule-built
+    format beats prompted "be concise" (7B 83.5 % at 62 tokens).
+- **H2 (answer-distribution divergence), 1.5B and 7B:** interim report `reports/2026-12-31-h2-answer-divergence`.
+  - **R1 FAIL, settled by 7B.** The best 50 % compressor (query-aware extraction) has answer TV 0.213 against a
+    floor of 0.049, and keeps 78.8 % of greedy answers. No compressor reaches the floor even at 25 % removed.
+  - **R2 PASS at 1.5B and 7B; 14B pending.** Extraction beats LLMLingua-2 at 50 % with non-overlapping CIs:
+    0.357 against 0.525, and 0.213 against 0.332.
+  - **R3 FAIL, settled.** Token KL ranks the 12 conditions as answer TV does (Kendall tau 0.85 at both sizes).
+  - Behaviour and accuracy diverge. The gold-paragraph oracle raises F1 by 10.5 points at 7B but changes 29 % of
+    greedy answers.
+
+### Explored and launched
+- **H2 14B repaired** (a repair, not a new follow-up):
+  - samples are drawn in chunks of 8 sequences at 14B;
+  - batches are capped at 8 sequences;
+  - expandable segments are on.
+  - Resubmitted for 14B only, resuming from the saved shards. It started running at the end of the session.
+- **G5 built** (`experiments/g5_budget_shorthand`, criteria S1 to S3; line G's one follow-up today):
+  - The 7B model rewrites each size's verified own CoT into a shorthand under a hard budget of 40 % or 20 % of the
+    characters.
+  - A rewrite is accepted only if it fits the budget, ends at the answer, and keeps every intermediate result.
+  - Arms on the same items: trace unchanged (`s_nl`), `sh40`, `sh20`. G2's recipe, 1.5B / 3B / 7B, 3 seeds.
+  - Question: does a model-chosen compact text fill the frontier gap between equations (29 tokens) and prompted
+    concise (62 tokens), and beat prompting?
+  - Prior work, checked today: C3oT, TokenSkip, CoT-Valve and CtrlCoT compress CoT for training at about 50 %.
+    Extra-CoT reports sharp losses at extreme ratios. G5 is a controlled comparison on the lab's frontier, not a
+    new method.
+  - The first tiny test exposed a design flaw. Picking the shortest answer-correct rewrite collapsed both budgets to
+    near answer-only text. Fixed before any full run: every intermediate result must appear, and the greedy rewrite
+    is preferred. The design change is stated in the README. The second tiny test passed: 80 of 108 items kept;
+    rewrites at 13 to 16 % of the characters.
+- **Strong GPUs (2 at once):**
+  - H2 14B: inference with a 14B LLM, 8 to 16 samples per item on 1.3k-token inputs, running;
+  - G5 full: about 21k rewrites with a 7B LLM, then 27 LoRA fine-tuning runs of 1.5B to 7B LLMs, about 12 to 16 h,
+    waiting for a GPU.
+- **Small tier:** used only for the two G5 tiny tests. No small-model work is ready.
+- **Line H:** no H3 today. H2's 14B row is still pending, and the H2 repair takes the slot.
+- **F1** (approved): still not built; G and H hold both strong slots. **A1** (approved): no follow-up.
+- Random-Ideas: one new run, `2026-12-31-memory-facloc-budget`. It allocates per-class memory slots by
+  facility-location gain: a tie, and an error-driven allocation hurts. It is a CPU-scale EMNIST result, not a GPU
+  candidate.
+- Disk: G4's LoRA adapters were deleted. The lab's run outputs are 2.1 GB.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong: H2 14B, running; G5 full, waiting for a GPU.
+  - small: none.
+- **Check next:**
+  1. H2 14B: R2's third size. Then finalise the report and figure (`make_figures.py` reads every run).
+  2. G5:
+     - acceptance stats (`out/data_stats.json`): did the 7B rewriter honour the budgets, and do `sh40` and `sh20`
+       differ in length?
+     - S1 to S3, a report, and one frontier figure with G1 to G5.
+  3. Line H after H2: a query-aware abstractive rewriter that obeys its budget on long inputs, scored by answer TV
+     against the floor. Or a trained query-aware compressor (LongLLMLingua) as the missing baseline.
+  4. Line G after G5:
+     - if S2 or S3 passes: scale to 14B, and test transfer to a second task;
+     - if both fail: latent reasoning (a CODI-style distillation) as the token floor.
+  5. Delete the LoRA files of the two G5 tiny tests. They are small, and the delete was not done today.
+  6. If a strong slot frees with neither line ready, start building F1.
+- **Needs the owner:**
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1
+    to E13.
+- **Known problems:**
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors.
+  - The 48 GB queue is congested.
+  - At 14B on a 48 GB GPU, H2 needs at most 8 sequences per generate call.
+
 ## 2026-12-30 (daily orchestrator): G2 final (T1 PASS, T2 FAIL at 14B, T3 FAIL); G3 settled (U1 PASS, U2 FAIL, U3 FAIL): the model's own CoT keeps accuracy when self-distilled, its equations do not; H2 ran out of memory and was resubmitted; G4 (verified own steps) built, tiny-tested and queued
 
 Start state: G2 14B (7 h 28 min) and G3 (10 h 11 min) had completed. H2 full had failed after 13 minutes: it ran out of
