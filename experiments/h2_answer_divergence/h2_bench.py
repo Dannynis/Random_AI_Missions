@@ -189,11 +189,19 @@ def answer_batch(model_name, msgs_list, n_samples):
     with torch.no_grad():
         g = m.generate(**enc, max_new_tokens=MAXNEW, do_sample=False, temperature=None, top_p=None, top_k=None,
                        pad_token_id=T.pad_token_id)
-        s = m.generate(**enc, max_new_tokens=MAXNEW, do_sample=True, temperature=TEMP, top_p=1.0, top_k=0,
-                       num_return_sequences=n_samples, pad_token_id=T.pad_token_id)
+        # samples are drawn in chunks of at most SAMPLE_CHUNK sequences per prompt (14B at 16 sequences of
+        # 1.4k tokens ran out of memory on a 48 GB GPU)
+        chunk = min(n_samples, int(os.environ.get("H2_SAMPLE_CHUNK", 8 if "14B" in model_name else n_samples)))
+        samp = [[] for _ in msgs_list]
+        for k0 in range(0, n_samples, chunk):
+            c = min(chunk, n_samples - k0)
+            s = m.generate(**enc, max_new_tokens=MAXNEW, do_sample=True, temperature=TEMP, top_p=1.0, top_k=0,
+                           num_return_sequences=c, pad_token_id=T.pad_token_id)
+            for i in range(len(msgs_list)):
+                samp[i] += [T.decode(s[i * c + k, P:], skip_special_tokens=True).strip() for k in range(c)]
+            del s
+            torch.cuda.empty_cache()
     greedy = [T.decode(g[i, P:], skip_special_tokens=True).strip() for i in range(len(msgs_list))]
-    samp = [[T.decode(s[i * n_samples + k, P:], skip_special_tokens=True).strip() for k in range(n_samples)]
-            for i in range(len(msgs_list))]
     return greedy, samp
 
 
@@ -202,7 +210,7 @@ def bs_for(model_name, n_samples):
     sequences per batch (a batch of 16 prompts x 16 samples ran out of memory on a 48 GB GPU at 1.5B)."""
     if os.environ.get("H2_BS"):                      # small GPUs need 2
         return int(os.environ["H2_BS"])
-    seqs = 16 if "14B" in model_name else 32 if "7B" in model_name else 64
+    seqs = 8 if "14B" in model_name else 32 if "7B" in model_name else 64
     return max(1, seqs // n_samples)
 
 
