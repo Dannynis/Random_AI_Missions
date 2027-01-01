@@ -113,6 +113,19 @@ def c_longlingua(items, rate):
     from llmlingua import PromptCompressor
     if not _LL:
         _LL["pc"] = PromptCompressor(model_name=LL_MODEL, device_map="cuda")
+        # llmlingua passes and slices the KV cache as nested lists; this transformers version wants a Cache object.
+        from transformers import DynamicCache
+        orig = _LL["pc"].model.forward
+
+        def fwd(*a, past_key_values=None, **kw):
+            if isinstance(past_key_values, (list, tuple)):
+                past_key_values = DynamicCache.from_legacy_cache(tuple(tuple(x) for x in past_key_values)) \
+                    if len(past_key_values) else None
+            out = orig(*a, past_key_values=past_key_values, **kw)
+            if isinstance(getattr(out, "past_key_values", None), DynamicCache):
+                out.past_key_values = out.past_key_values.to_legacy_cache()
+            return out
+        _LL["pc"].model.forward = fwd
     pc, out, fallback = _LL["pc"], {}, 0
     for it in items["hotpot"]:
         ctx = [h2.render([q]) for q in it["paras"]]
