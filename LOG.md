@@ -2,6 +2,94 @@
 
 Newest entry first.
 
+## 2027-01-01 (daily orchestrator): G5 settled (S1, S2, S3 FAIL): a model-written shorthand collapses to labelled equations and lands on the same text wall; H2 final (R1, R2, R3 FAIL; R2 misses at 14B by CI overlap); G6 (CODI latent reasoning) and H3 (presentation against content) built, tiny-tested and running on the two strong slots
+
+Start state: G5 full (10 h 32 min) and H2 14B (3 h 16 min) had completed. No lab jobs were running. Others' jobs were
+left alone.
+
+### Results and verdicts
+- **G5 (budgeted model-written shorthand):** report `reports/2027-01-01-g5-budget-shorthand`, final.
+  - 7B: words 90.8, `sh40` 78.1, `sh20` 75.8, at 186 / 36 / 34 median reasoning tokens.
+  - **S1 FAIL:** `sh40` is within 3 points of the words only at 1.5B (−2.5); it is −17.4 at 3B and −12.7 at 7B.
+  - **S2 FAIL:** `sh20` beats G4's bare equations by +5.4 / +3.7 / +0.7 points; only 1.5B meets the bar.
+  - **S3 FAIL:** the shorthand uses fewer tokens than prompted concise (36 against 62) but is 4.2 points (3B) and
+    5.4 points (7B) less accurate.
+  - The rewriter treated both budgets as a ceiling and wrote about 10 % of the characters either way. The two
+    texts are identical on about 60 % of items. So the 40 % budget was never tested as intended; a minimum length
+    would be needed.
+  - Meaning: the model's own compact language is equations with short labels, and it lands on the same point as gold
+    and verified equations. Across G1 to G5, every text format below about 60 tokens costs 10 to 17 points at 3B
+    and 7B.
+- **H2 (answer-distribution divergence), final with 14B:** `reports/2026-12-31-h2-answer-divergence`, now final.
+  - 14B: floor 0.035; extraction at 50 % has TV 0.209 and keeps 79.5 % of greedy answers; LLMLingua-2 at 50 % is
+    at 0.270.
+  - **R1 FAIL** at 7B and 14B.
+  - **R2 FAIL, narrowly.** The pre-stated bar needs non-overlapping CIs at all three sizes. At 14B they overlap by
+    0.016 (0.209 [0.173, 0.246] against 0.270 [0.230, 0.310]). The extraction advantage shrinks with size: 0.168,
+    0.119, 0.061.
+  - **R3 FAIL:** tau 0.77 at 14B.
+
+### Explored and launched
+- **G6 built** (`experiments/g6_latent_codi`, criteria L1 to L3; line G's one follow-up today):
+  - Method: CODI re-implemented with LoRA (rank 64) on Qwen2.5-Instruct 1.5B / 3B / 7B. A student reasons in
+    6 continuous thoughts. It is distilled at the answer token from an equation-CoT teacher in the same model.
+  - Data: 40k GSM8k-Aug items.
+  - Arms on the same items: `codi`, `eqs` (equation-CoT SFT) and `direct` (answer only); 3 seeds.
+  - Question: do latents cross the text wall (L3: 51.9 / 66.6 / 78.1) and match equations on the same data (L1)?
+  - Prior work: the line's survey covers CODI and Coconut. No CODI result on Qwen2.5-Instruct or above about 1B was
+    found.
+  - Tiny test passed (512 items, 32 steps). CODI was still below answer-only at that point (6 % against 17 % on
+    48 items), which is expected so early but must be checked first in the full run.
+- **H3 built** (`experiments/h3_presentation_vs_content`, criteria V1 to V4; line H's one follow-up today):
+  - Same 400 HotpotQA items at 7B and 14B, paired with H2's conditions by reusing its samples.
+  - New conditions:
+    - paragraph shuffle, nothing removed (presentation only);
+    - sentence and whole-paragraph extraction by a cross-encoder reranker;
+    - LongLLMLingua with a 1.5B scorer.
+  - Paired bootstrap CIs on item differences.
+  - Prior work: order sensitivity in multi-document QA is documented for accuracy (Stable-RAG 2601.02993, 2505.15561,
+    2505.11754). Its share of a compressor's answer-distribution shift is not.
+  - The first tiny test failed: llmlingua's list-style KV cache does not fit this transformers version. An adapter
+    fixed it. The second tiny test passed, and LongLLMLingua hits its targets (29 / 51 / 75 % saved).
+- **Strong GPUs (2 at once):**
+  - H3: inference with 7B and 14B LLMs, 8 samples per item on 1.3k-token inputs. 14B needs more than 11 GB.
+  - G6: 27 LoRA fine-tuning runs of 1.5B to 7B LLMs with 7 sequential forwards per CODI item, about 30 GPU-hours.
+    It is split into two chained 24 h jobs, the second resuming from the first's checkpoints. Only two strong jobs
+    run at once.
+  - Both were waiting for a GPU at the end of the session.
+- **Small tier:** used only for the three tiny tests. No small-model work is ready.
+- **F1** (approved): still not built; G and H hold both strong slots. **A1** (approved): no follow-up.
+- Random-Ideas: one new run, `2027-01-01-horn-agc-reference`: a CPU-scale DSP study of a background-horn matcher. It
+  is not a GPU candidate.
+- Disk: G5's LoRA adapters, including the two tiny tests', were deleted. The lab's run outputs are 1.8 GB.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong: H3 full (16 h) and G6 full (24 h), both waiting for a GPU; the G6 continuation is held behind G6.
+  - small: none.
+- **Check next:**
+  1. G6, 1.5B first (it finishes first):
+     - does `codi` beat `direct` at all?
+     - If it sits at or below `direct`, the latents are not used. Check the loss curves (the student CE should fall
+       well below the answer-only CE), then cancel the continuation and fix before the 7B runs spend GPU time.
+  2. H3: V1 to V4, a report, and a figure of TV against savings, with shuffle as a zero-savings point.
+  3. Line G after G6:
+     - if L3 passes: scale latents to 14B and vary K (1, 3, 6, 12) for a latent rate curve;
+     - if it fails: write the line's summary of the frontier (G1 to G6) for the owner.
+  4. Line H after H3:
+     - if presentation explains much of the gap (V1): order-preserving or order-normalising compression;
+     - otherwise, the trained question-aware compressor is the best baseline, and the next step is a compressor
+       trained directly on answer TV.
+  5. If a strong slot frees with neither line ready, start building F1.
+- **Needs the owner:**
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1
+    to E13.
+- **Known problems:**
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors.
+  - The 48 GB queue is congested.
+  - A chained continuation job gets a new run folder. G6 handles this with a resume-from-folder option, and other
+    chained runs need the same.
+
 ## 2026-12-31 (daily orchestrator): G4 settled (W1 FAIL, W2 FAIL, W3 PASS): the words around the equations carry computation, and no rule-built text format beats prompted "be concise"; H2 interim (R1 FAIL, R3 FAIL settled; R2 PASS at 1.5B and 7B), 14B rerunning; G5 (budgeted model-written shorthand) built, tiny-tested and queued
 
 Start state: G4 had completed (8 h 36 min). H2 had failed after 3 h 36 min: 1.5B and 7B were complete, and 14B ran

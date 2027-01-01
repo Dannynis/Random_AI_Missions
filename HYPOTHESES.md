@@ -88,9 +88,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   10 % of the characters under both budgets (identical on about 60 % of items). Fine-tuned on that, 7B reaches 78.1 %
   at 36 tokens, against 90.8 for the words, 75.1 for bare equations and 83.5 for prompted concise at 62 tokens.
   Across G1 to G5, every text format below about 60 tokens costs 10 to 17 points at 3B and 7B.
-- **G6 (`todo`, next on line G):** latent reasoning as the token floor. A CODI-style self-distillation of the
-  model's own CoT into a few continuous thought vectors at 1.5B to 7B, scored on the same GSM8K frontier. Question:
-  does hidden-state reasoning cross the wall that every text format hits between 30 and 60 tokens?
+- **G6 (`running`, built 2027-01-01, `experiments/g6_latent_codi`):** latent reasoning as the token floor. CODI-style
+  self-distillation (6 continuous thoughts, distilled at the answer token from an equation-CoT teacher in the same
+  LoRA model) on 40k GSM8k-Aug items at 1.5B / 3B / 7B, against equation-CoT SFT and answer-only SFT on the same items,
+  3 seeds. Criteria L1 to L3: does hidden-state reasoning cross the wall that every text format hits between 30 and
+  60 tokens?
 - **Next arms:** learned discrete code with a length penalty, continuous latents as the token floor.
 
 ### H. Input compression at equal effect  (`running`, owner line 2026-12-26; survey `reports/2026-12-27-h0-input-compression-survey`)
@@ -111,6 +113,11 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   79.5 % of greedy answers. It beats LLMLingua-2 clearly at 1.5B and 7B, but at 14B the CIs overlap (0.209 against 0.270).
   Its advantage shrinks with size. Token KL ranks conditions as answer TV does (tau 0.77 to 0.85). The gold-paragraph
   oracle changes 27 to 47 % of answers while raising F1: behaviour and accuracy diverge.
+- **H3 (`running`, built 2027-01-01, `experiments/h3_presentation_vs_content`):** separates presentation from content.
+  It adds paragraph shuffling with nothing removed, a cross-encoder reranker (sentences and whole paragraphs) and
+  LongLLMLingua, on H2's items at 7B and 14B, paired with H2's conditions. Criteria V1 to V4: how much of the
+  remaining answer-distribution shift is an order effect, and do stronger question-aware selectors close the gap to
+  the floor?
 
 ### F1. Does label fine-tuning erase token-level evidence localisation in a 1-8B LLM, and does a mild L2-SP anchor keep it?  (`running`: approved by the owner 2026-12-26 as a new line; not built yet, after G and H)
 - **Origin:** the weak-label sound-event line (E3, E9, E12): fine-tuning on clip tags destroyed time-frequency
