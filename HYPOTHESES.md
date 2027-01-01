@@ -83,10 +83,14 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   own traces only, equations beat G3's unfiltered equations by just 2 to 4 points (7B 75.1, equal to gold equations).
   Equation sentences keep 6 to 11 points less than full words (7B: 91.0 words, 84.6 sentences, 75.1 equations).
   Extraction noise is small; the words carry computation. No rule-built text format beats prompted "be concise".
-- **G5 (`running`, built 2026-12-31, `experiments/g5_budget_shorthand`):** the 7B model rewrites its own verified CoT
-  into a shorthand under a hard character budget; rewrites whose final value is the answer become SFT targets.
-  Tests whether a model-chosen compact text fills the frontier gap between equations (29 tokens) and prompted concise
-  (62 tokens).
+- **G5 (`done` 2027-01-01, report `reports/2027-01-01-g5-budget-shorthand`): S1 FAIL, S2 FAIL, S3 FAIL.** A 7B model
+  asked to rewrite verified own CoT under a 40 % or 20 % character budget writes equations with short labels at about
+  10 % of the characters under both budgets (identical on about 60 % of items). Fine-tuned on that, 7B reaches 78.1 %
+  at 36 tokens, against 90.8 for the words, 75.1 for bare equations and 83.5 for prompted concise at 62 tokens.
+  Across G1 to G5, every text format below about 60 tokens costs 10 to 17 points at 3B and 7B.
+- **G6 (`todo`, next on line G):** latent reasoning as the token floor. A CODI-style self-distillation of the
+  model's own CoT into a few continuous thought vectors at 1.5B to 7B, scored on the same GSM8K frontier. Question:
+  does hidden-state reasoning cross the wall that every text format hits between 30 and 60 tokens?
 - **Next arms:** learned discrete code with a length penalty, continuous latents as the token floor.
 
 ### H. Input compression at equal effect  (`running`, owner line 2026-12-26; survey `reports/2026-12-27-h0-input-compression-survey`)
@@ -101,12 +105,12 @@ Origin links point at the Random-Ideas daily PRs. Status: `todo`, `running`, `do
   answers. A same-length paraphrase already changes 10 to 15 % of answers. Tokenizer-aware substitution saves only 0 to
   1 %. Token-level KL over the reference response and same-answer rate rank the methods differently, so neither alone
   scores a compressor.
-- **H2 (`running`: 1.5B and 7B done, 14B rerunning; interim report `reports/2026-12-31-h2-answer-divergence`): R1 FAIL,
-  R3 FAIL (settled), R2 PASS at 1.5B and 7B.** On 400 HotpotQA distractor inputs (about 1.3k tokens), no compressor
-  reaches the resampling floor even at 25 % removed. At 7B, query-aware extraction at 50 % has answer TV 0.213
-  (floor 0.049) and keeps 78.8 % of greedy answers. LLMLingua-2 is at 0.332, random sentences at 0.484. Token KL
-  ranks conditions as answer TV does (tau 0.85). The gold-paragraph oracle raises F1 by 10.5 points yet changes 29 %
-  of answers: behaviour and accuracy diverge.
+- **H2 (`done` 2027-01-01, report `reports/2026-12-31-h2-answer-divergence`): R1 FAIL, R2 FAIL (narrowly), R3 FAIL.**
+  On 400 HotpotQA distractor inputs (about 1.3k tokens), no compressor reaches the resampling floor even at 25 %
+  removed, at 1.5B, 7B or 14B. At 14B, query-aware extraction at 50 % has answer TV 0.209 (floor 0.035) and keeps
+  79.5 % of greedy answers. It beats LLMLingua-2 clearly at 1.5B and 7B, but at 14B the CIs overlap (0.209 against 0.270).
+  Its advantage shrinks with size. Token KL ranks conditions as answer TV does (tau 0.77 to 0.85). The gold-paragraph
+  oracle changes 27 to 47 % of answers while raising F1: behaviour and accuracy diverge.
 
 ### F1. Does label fine-tuning erase token-level evidence localisation in a 1-8B LLM, and does a mild L2-SP anchor keep it?  (`running`: approved by the owner 2026-12-26 as a new line; not built yet, after G and H)
 - **Origin:** the weak-label sound-event line (E3, E9, E12): fine-tuning on clip tags destroyed time-frequency
