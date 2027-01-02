@@ -38,7 +38,7 @@ TINY = os.environ.get("G6_TINY") == "1"
 DATA = os.path.join(os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface")), "lab_data", "g6",
                     "gsm8k_aug", "gsm8k_aug_train.json")
 N_TRAIN = 512 if TINY else int(os.environ.get("G6_NTRAIN", "40000"))
-N_TEST = 48 if TINY else None
+N_TEST = 48 if TINY else (int(os.environ["G6_NTEST"]) if os.environ.get("G6_NTEST") else None)
 ARMS = os.environ.get("G6_ARMS", "codi eqs direct").split()
 SEEDS = [0] if TINY else [int(s) for s in os.environ.get("G6_SEEDS", "0 1 2").split()]
 K_LAT = int(os.environ.get("G6_K", "6"))
