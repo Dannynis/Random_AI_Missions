@@ -2,6 +2,97 @@
 
 Newest entry first.
 
+## 2027-01-02 (daily orchestrator): H3 settled (V1 PASS, V2 PASS, V3 FAIL, V4 FAIL): reordering the paragraphs moves answers as much as deleting half the input; G6's latent arm collapsed in training (2 % on GSM8K), cancelled and under diagnosis; H4 (order-marginal reference) built, tiny-tested and queued
+
+Start state: H3 full had completed (4 h 13 min). G6 full had run for 21 h and was on its 7B latent arm, with its
+continuation held behind it. Others' jobs were left alone.
+
+### Results and verdicts
+- **H3 (presentation against content):** report `reports/2027-01-02-h3-presentation-vs-content`, final.
+  - **V1 PASS:** shuffling the ten paragraphs, with nothing removed, gives answer TV 0.237 (7B) and 0.189 (14B)
+    against floors of 0.049 / 0.035. That is 1.15 and 0.89 times the excess of lexical extraction at 50 %. It changes
+    the greedy answer on 24 % / 19 % of items while F1 does not move.
+  - **V2 PASS:** order-preserving reranker sentence extraction beats lexical extraction at 50 % (paired differences
+    −0.033 and −0.041, CIs below zero). It is the best compressor at every budget: TV 0.18 / 0.17 at 50 %, below the
+    shuffle.
+  - **V3 FAIL:** LongLLMLingua (1.5B scorer) is worse than LLMLingua-2 at 50 %, by +0.07 TV at both sizes.
+  - **V4 FAIL:** no 50 % condition is within 0.05 of the floor or keeps 90 % of greedy answers (best: 82.5 / 83.8 %).
+  - Meaning: the resampling floor is the wrong bar for "equal effect". Against the model's own sensitivity to a
+    harmless reorder, reranker extraction at up to 50 % is within range; against resampling noise, nothing passes.
+- **G6 (CODI latent reasoning), first run: the `codi` arm collapsed; no verdict.**
+  - GSM8K, mean of 3 seeds:
+
+    | size | `codi` | `direct` | `eqs` |
+    |---|---|---|---|
+    | 1.5B | 2.2 % | 15.7 % | 55.0 % |
+    | 3B | 2.4 % | 19.3 % | 66.6 % |
+
+  - Training curves: the first 100 steps look healthy (teacher CE 0.5). After the learning-rate warm-up reaches its
+    peak (4e-4, LoRA scale 1), the teacher's CE jumps to about 3 and never recovers. The distillation term falls to
+    about 0.01. The shared model found a degenerate point where student and teacher hidden states agree but carry
+    little information.
+  - The 7B `codi` run showed the same curve (teacher CE 3.13 at step 1700), so the job and its continuation were
+    cancelled (at 21 h) to stop spending GPU time.
+  - The `eqs` and `direct` arms are unaffected and kept: 1.5B / 3B evaluations are saved.
+  - Likely cause: the effective learning rate. CODI's public recipe uses LoRA rank 128 with alpha 32 (scale 0.25);
+    ours uses rank 64 with alpha 64 (scale 1), about four times larger, with eight forwards' gradients summed into one
+    adapter. Also possible: the distillation weight of 20.
+  - Three 1.5B diagnostics on the small tier: LR 1e-4 with γ 20, LR 4e-4 with γ 2, LR 5e-5 with γ 20. Each runs
+    300 steps on 4.8k items and is scored on 400 test items. This is a fix of G6, not a new follow-up.
+
+### Explored and launched
+- **H4 built** (`experiments/h4_order_marginal`, criteria M1 to M4; line H's one follow-up today).
+  - Method: answers are pooled over the original order plus 4 random paragraph orders, for the original and for
+    each compressed input. The compressed input keeps the same permutation of its kept paragraphs, so no text changes.
+    The pooled compressed distribution (40 answers) is compared with a pooled half of the original (40), against the
+    pooled resampling floor.
+  - Conditions: reranker 25 / 50 / 75 %, lexical extraction 50 %, random sentences 50 % (control). It reuses H3's
+    original-order evaluations, paired by item.
+  - Question: once presentation is averaged out, is a good compressor's shift within noise?
+  - Prior work: order effects in multi-document QA are documented for accuracy ("lost in the middle", Stable-RAG).
+    No compressor evaluation uses the model's presentation sensitivity as the reference.
+  - Tiny test passed (8 items): the identity order reproduces every compressed text exactly.
+- **G6:** the 7B `eqs` and `direct` arms (3 seeds) were resubmitted on their own. They resume the first run's folder,
+  so the final table will hold all sizes. The corrected `codi` arm is held until the diagnostics pick a setting.
+- **Strong GPUs (2 at once):**
+  - G6 7B `eqs` / `direct`: 6 LoRA fine-tuning runs of a 7B LLM (running). It qualifies under rule (a), a model of
+    about 1B parameters or more.
+  - H4: inference with 7B and 14B LLMs, about 220 sampled sequences of 1.3k tokens per item and size. The 14B run
+    needs more than 11 GB (queued).
+- **Small tier:** the H4 tiny test, then the three G6 diagnostics (1.5B LoRA runs of a few hundred steps).
+- **F1** (approved): still not built; G and H hold both strong slots. **A1** (approved): no follow-up.
+- Random-Ideas: one new run, `2027-01-02-gist-relation-guard`: a CPU-scale study of guards for a sentence codec. It is
+  not a GPU candidate.
+- Disk: G6's adapters and optimiser states were deleted (9.1 GB freed). The kept first-run folder holds evaluations
+  and training curves only.
+
+### Handoff for the next session
+- **Running/queued:**
+  - strong: G6 7B `eqs` / `direct` (16 h limit, about 6 h expected); H4 full (20 h, queued).
+  - small: G6 diagnostics ×3 (6 h limit each).
+- **Check next:**
+  1. G6 diagnostics: for each setting, does the teacher CE stay below about 0.3 after warm-up, and does `codi`
+     beat answer-only (15.7 % at 1.5B) on the 400 test items?
+     - Pick the best stable setting and resubmit the full `codi` arm at 1.5B / 3B / 7B with `G6_ARMS=codi`. Use the
+       same resume folder, so it joins the `eqs` and `direct` results. Record the change in the G6 README as a
+       deviation found after the first run.
+     - If all three collapse, try a LoRA scale of 0.25, or detach the student's hidden states from the shared
+       teacher path, before spending a strong GPU.
+  2. H4: M1 to M4, then a report. Figure: pooled excess against savings, with random sentences as the control.
+  3. Line G after G6: if L3 passes, scale latents to 14B and vary K; if not, write the line summary (G1 to G6).
+  4. Line H after H4:
+     - if M2 passes, a compressor is "presentation-equivalent" at 50 %, and the next step is the same test on a
+       second dataset and a second model family;
+     - if it fails, train a compressor directly on pooled answer TV.
+  5. If a strong slot frees with neither line ready, start building F1.
+- **Needs the owner:**
+  - Closed lines, each with its case given in earlier entries: C1 (see 2026-12-26), D1, and the weak-label line E1
+    to E13.
+- **Known problems:**
+  - G6's `codi` training is unstable at LR 4e-4 with LoRA scale 1 (above).
+  - Three machines in the 48 GB pool stay excluded for GPU memory errors. The 48 GB queue is congested.
+  - 11 GB GPUs need micro-batch 4 for 1.5B CODI training (16 ran out of memory).
+
 ## 2027-01-01 (daily orchestrator): G5 settled (S1, S2, S3 FAIL): a model-written shorthand collapses to labelled equations and lands on the same text wall; H2 final (R1, R2, R3 FAIL; R2 misses at 14B by CI overlap); G6 (CODI latent reasoning) and H3 (presentation against content) built, tiny-tested and running on the two strong slots
 
 Start state: G5 full (10 h 32 min) and H2 14B (3 h 16 min) had completed. No lab jobs were running. Others' jobs were
